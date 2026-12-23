@@ -68,7 +68,7 @@ function readSave() {
 }
 function save() {
   if (!G.playing || G.player.dead) return; const P = G.player; let { x, z } = P; if (P.fly) { x = P.fly.to.x; z = P.fly.to.z; } if (G.inside) { const b = Room.back; x = b.x; z = b.z; } else if (G.space) { x = Cave.back.x; z = Cave.back.z; }
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: G.world.seed, day: G.day, time: G.time, inv: G.inv, notes: G.notes, kills: G.kills, raidDone: G.raidDone, bless: G.bless, wv: 4, sex: SEX, ...Gear.dump(), tools: G.tools, sSeen: G.shelter.seen, shelter: G.shelter.d, player: { x, z, hp: P.hp }, world: G.world.dump() })); } catch (e) { /* 浏览器禁用了存储 */ }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ seed: G.world.seed, shuffled: G.world.o.shuffled, day: G.day, time: G.time, inv: G.inv, notes: G.notes, kills: G.kills, raidDone: G.raidDone, bless: G.bless, wv: 4, sex: SEX, ...Gear.dump(), tools: G.tools, sSeen: G.shelter.seen, shelter: G.shelter.d, player: { x, z, hp: P.hp }, world: G.world.dump() })); } catch (e) { /* 浏览器禁用了存储 */ }
 }
 function start(s) {
   Sound.init(); killDemo(); s = s || {}; SEX = (s.world ? s.sex : PICK) || 'm'; // 主角在创建世界时定下，读档只认存档里的
@@ -78,7 +78,7 @@ function start(s) {
   if (s.world && !(s.wv >= 3)) { for (const k in s.world) { const o = s.world[k]; s.world[k] = /[es]$/.test(k) ? (o.fixed ? { fixed: 1 } : {}) : k === '0,0' ? { seen: 1, open: o.open || [] } : o.seen ? { seen: 1 } : {}; } if (s.player) { s.player.x = 0; s.player.z = 99; } G.later.push([2, () => toast('空岛的地形焕然一新，你的庇护所和物资都在')]); }
   // 主岛扩大：岛上的方块和通向它的桥重新铺，房子、动物和物资不变
   const wider = s.world && !(s.wv >= 4); if (wider) { const h = s.world['0,0']; if (h) s.world['0,0'] = { seen: 1, open: h.open || [] }; for (const k of ['0,0e', '0,0s', '-1,0e', '0,-1s']) if (s.world[k]) s.world[k] = s.world[k].fixed ? { fixed: 1 } : {}; G.later.push([2, () => toast('主岛变大了，按 C 可以随时做工具和食物')]); }
-  G.tools = s.tools || {}; const W = G.world = new World(scene, s.seed ?? (Math.random() * 1e6 | 0), { saved: s.world });
+  G.tools = s.tools || {}; const W = G.world = new World(scene, s.seed ?? (1 + Math.floor(Math.random() * 2147483646)), { saved: s.world, shuffled: s.seed == null || !!s.shuffled });
   Object.assign(G, { day: s.day || 1, time: s.time ?? .06, inv: s.inv || {}, notes: s.notes || {}, kills: s.kills || {}, bless: s.bless || null, raidDone: s.raidDone || 0 });
   W.activate(0, 0); const keys = Object.keys(W.saved); for (const k of keys) { const m = /^(-?\d+),(-?\d+)([es]?)$/.exec(k); if (!m) continue; if (m[3]) W.edge(+m[1], +m[2], m[3] === 's' ? 1 : 0); else { const i = W.island(+m[1], +m[2]); i.seen = !!W.saved[k].seen; } }
   G.shelter = new Shelter(s.shelter); G.shelter.seen = !!s.sSeen; if (wider) G.shelter.lightHome(true); Gear.load(s); G.player = new Player(s.player); Gear.refresh();

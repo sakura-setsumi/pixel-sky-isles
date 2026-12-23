@@ -5,7 +5,7 @@ const CFG = {
   safeDays: 20,         // 前 20 天安全
   raidEvery: 7,         // 之后每 7 天一次围攻（第 21、28、35…天夜里）
   duskAt: .72,          // 一天中何时入夜
-  revealRadius: 1,      // 1 = 脚下 3×3
+  revealRadius: 3,      // 以玩家为中心 7×7
   spacing: 42,          // 岛与岛的中心距
   homeRadius: 18        // 主岛半径：面积约为其他空岛平均值的两倍
 };

@@ -85,6 +85,13 @@ class World {
     if (this.o.biomes) return this.o.biomes[i + ',' + j] || 'grass';
     if (!i && !j) return 'home';
     const ring = Math.max(Math.abs(i), Math.abs(j));
+    // 在同一难度圈内随机调整保底岛的方位，旧存档沿用原布局。
+    if (this.o.shuffled) {
+      const r = RNG(hash(ring, this.seed, 93));
+      if (r() < .5) [i, j] = [j, i];
+      if (r() < .5) i = -i;
+      if (r() < .5) j = -j;
+    }
     if (i === 1 && !j) return 'grass'; if (!i && j === 1) return 'forest';
     if (i === 3 && !j) return 'ruins';
     return RNG(hash(i, j, this.seed, 7)).weight(biomeTable(ring));
@@ -94,7 +101,8 @@ class World {
     const home = !i && !j, r = RNG(hash(i, j, this.seed, 1)), demo = this.o.demo, ch = new Chunk(this, demo ? 260 : 4);
     this.islands.set(key, ch);
     const R = demo ? 3.6 + r() * .9 : home ? CFG.homeRadius : 12 + r() * 3.4;
-    Object.assign(ch, { key, i, j, isl: true, home, ring: Math.max(Math.abs(i), Math.abs(j)), R, cx: i * this.S + (home ? 0 : r.int(-2, 2)), cz: j * this.S + (home ? 0 : r.int(-2, 2)), biome: this.biomeOf(i, j), base: home ? 0 : r.pick([-1.2, 0, 0, 1.2]) });
+    const offset = this.o.shuffled ? 4 : 2;
+    Object.assign(ch, { key, i, j, isl: true, home, ring: Math.max(Math.abs(i), Math.abs(j)), R, cx: i * this.S + (home ? 0 : r.int(-offset, offset)), cz: j * this.S + (home ? 0 : r.int(-offset, offset)), biome: this.biomeOf(i, j), base: home ? 0 : r.pick([-1.2, 0, 0, 1.2]) });
     ch.B = BIOMES[ch.biome]; if (!demo) { this.raise(ch, r); this.restore(ch); return ch; }
     const p1 = r() * 6, p2 = r() * 6, hs = new Map(), cells = [];
     for (let z = -9; z <= 9; z++) for (let x = -9; x <= 9; x++) {
