@@ -6,6 +6,8 @@ const build2 = (n, x, z) => MODELS[n](0).map(p => (p.x += x, p.z += z, p.y += .1
 class Shelter {
   constructor(data) {
     this.d = Object.assign({ id: 'b1', q: 0, best: 1, hp: null, broken: false, prints: [], animals: [], track: null, yield: {} }, data);
+    const peak = this.d.printPeak ||= {};
+    for (const p of [this.d, ...this.d.prints]) peak[p.id] = Math.max(peak[p.id] || 0, p.q || 0);
     this.x = 0; this.z = 0; this.group = new THREE.Group(); G.scene.add(this.group); this.pop = 1; this.t = 0; this.mat = toyMat();
     this.penG = new THREE.Group(); this.yieldG = new THREE.Group(); this.postG = new THREE.Group(); this.group.add(this.penG, this.yieldG, this.postG); this.posts = []; this.beasts = []; this.rebuild(true);
     if (this.d.hp == null) this.d.hp = this.maxHp;
@@ -151,12 +153,13 @@ class Shelter {
 /* 木宝箱只有材料；蓝宝箱才有图纸，每只最多一张 */
 function openChest(p) {
   const gold = p.chest === 'gold', first = p.chest === 'first', isl = p.ch;
-  if (gold && !G.world.sv(isl).clear && isl.B.foes.length) { toast('箱子被怪物的气息锁着'); Sound.play('no'); return; }
+  if (p.opened) return;
+  if (gold && !G.world.sv(isl).clear && isl.alive > 0) { toast(`还剩 ${isl.alive} 名守卫，击败后可开箱`); Sound.play('no'); return; }
   p.opened = true; const s = G.world.sv(isl); (s.open = s.open || []).push(p.cid || p.chest);
   p.mesh.geometry = geo(gold || first ? 'goldopen' : 'chestopen'); Sound.play('chest'); burst(p.x, p.t.y + .6, p.z, 24, '#ffd84a', 3.4);
-  if (first) { givePrint({ id: rnd.pick(['b2', 'm2', 'g2']), q: 1 }); for (const k of ['wood', 'wood', 'stone', 'food', 'food', 'meal', 'meal']) dropPick(k, p.x, p.z); return; }
+  if (first) { if (rnd() < .25) givePrint({ id: rnd.pick(['b2', 'm2', 'g2']), q: 1 }); for (const k of ['wood', 'wood', 'stone', 'food', 'food', 'meal', 'meal']) dropPick(k, p.x, p.z); return; }
   const boss = isl.biome === 'ruins' && gold, secret = G.world.secret(isl.i, isl.j);
-  if (gold) { givePrint(rollPrint(isl.ring + (boss ? 4 : 0) + (secret ? 2 : 0), true)); if (boss || secret || rnd() < .4) dropPick('shard', p.x, p.z, boss ? 2 : 1); }
+  if (gold) { if (rnd() < .25) givePrint(rollPrint(isl.ring + (boss ? 4 : 0) + (secret ? 2 : 0), true)); if (boss || secret || rnd() < .4) dropPick('shard', p.x, p.z, boss ? 2 : 1); }
   const pool = isl.B.props.map(x => PROPS[x[0]].drop[0]);
   for (let i = 0; i < ((gold ? 9 : 7) + isl.ring) * (secret ? 2 : 1); i++) dropPick(rnd.pick(pool), p.x, p.z);
   dropPick('meal', p.x, p.z); if (!gold) dropPick('meal', p.x, p.z);

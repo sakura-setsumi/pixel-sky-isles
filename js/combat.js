@@ -114,7 +114,7 @@ class Player {
       const f = this.fly; f.t += dt / f.dur; const t = Math.min(1, f.t); this.x = lerp(f.x0, f.x1, t); this.z = lerp(f.z0, f.z1, t); this.y = lerp(f.y0, f.y1, t) + Math.sin(t * Math.PI) * (f.h || 5);
       h.root.position.set(this.x, this.y, this.z); h.root.rotation.set(f.ride ? (f.ship ? 0 : .15) : t * TAU, this.a, f.ride ? Math.sin(time * 2) * .08 : 0, 'YXZ'); if (h.girl && !f.ride) Girl.soar(this, dt, t, time); if (f.ride) { h.armL.rotation.x = h.armR.rotation.x = f.ship ? 0 : -2.9; h.legL.rotation.x = h.legR.rotation.x = f.ship ? 0 : .7; h.wpn.visible = false; if (t >= 1) { h.root.remove(f.ride); h.wpn.visible = true; } } if (rnd() < .5) burst(this.x, this.y, this.z, 1, '#fff', 1);
       if (t >= 1 && f.land) { this.fly = null; this.gy = f.y1; this.vx = this.vz = 0; h.root.rotation.set(0, this.a, 0); f.land(); }
-      else if (t >= 1) { this.fly = null; this.pad = f.to; h.root.rotation.set(0, this.a, 0); W.reveal(this.x, this.z, this.vision); Sound.play('boom'); burst(this.x, this.y, this.z, 14, '#ffffff', 3); }
+      else if (t >= 1) { this.fly = null; h.root.rotation.set(0, this.a, 0); W.reveal(this.x, this.z, this.vision); Sound.play('boom'); burst(this.x, this.y, this.z, 14, '#ffffff', 3); }
       return;
     }
     // 移动：屋外以屏幕方向为准，屋内以视线方向为准；进出门时由剧情接管
@@ -123,18 +123,18 @@ class Player {
     if (K.KeyW || K.ArrowUp) iz--; if (K.KeyS || K.ArrowDown) iz++; if (K.KeyA || K.ArrowLeft) ix--; if (K.KeyD || K.ArrowRight) ix++;
     if (I.stick && !(G.hold > 0)) { ix = I.stick.x; iz = I.stick.y; }
     const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; }
-    const c = G.inside ? Math.cos(Look.yaw) : Math.round(Math.cos(Cam.goal)), s = G.inside ? Math.sin(Look.yaw) : Math.round(Math.sin(Cam.goal)), wx = ix * c + iz * s, wz = -ix * s + iz * c, on = G.inside ? null : W.tileAt(this.x, this.z), wet = on && on.liq && this.y < on.y + .3 ? on.liq : null, ice = on && on.kind === 'ice', spd = (G.inside ? 3.4 : 4.5 * (1 + S.fx('speed')) * (bless('speed') ? 1.2 : 1) * (buff('speed') ? 1.25 : 1)) * (this.slow > 0 ? .55 : 1) * (wet ? LIQ[wet].slow : on && on.kind === 'sand' ? .62 : 1); this.slow -= dt; if (on) this.terrain(on, wet, dt);
+    const c = G.inside ? Math.cos(Look.yaw) : Math.cos(Cam.yaw), s = G.inside ? Math.sin(Look.yaw) : Math.sin(Cam.yaw), wx = ix * c + iz * s, wz = -ix * s + iz * c, on = G.inside ? null : W.tileAt(this.x, this.z), wet = on && on.liq && this.y < on.y + .3 ? on.liq : null, ice = on && on.kind === 'ice', spd = (G.inside ? 3.4 : 4.5 * (1 + S.fx('speed')) * (bless('speed') ? 1.2 : 1) * (buff('speed') ? 1.25 : 1)) * (this.slow > 0 ? .55 : 1) * (wet ? LIQ[wet].slow : on && on.kind === 'sand' ? .62 : 1); this.slow -= dt; if (on) this.terrain(on, wet, dt);
     if (this.roll > 0) { this.roll -= dt; { const v = h.girl && !this.slide ? 8.6 : 11; this.move(Math.sin(this.ra) * v * dt, Math.cos(this.ra) * v * dt); }; if (this.roll <= 0) this.slide = false; }
     else { const grip = ice ? 1.7 : 14; this.vx = damp(this.vx, wx * spd, grip, dt); this.vz = damp(this.vz, wz * spd, grip, dt); this.move(this.vx * dt, this.vz * dt); }
     const moving = Math.hypot(this.vx, this.vz) > .5;
     if (this.swing <= 0 && moving) this.a += angDiff(this.a, Math.atan2(this.vx, this.vz)) * Math.min(1, dt * 13);
     if (G.inside) this.a = Look.yaw + Math.PI;
-    const t = W.tileAt(this.x, this.z); if (t) { if (!G.inside && this.gy !== undefined && t.y > this.gy + .3) this.vy = 3.4; this.gy = t.y; }
+    const t = W.tileAt(this.x, this.z); if (t) this.gy = t.y;
     this.vy -= 16 * dt; this.y += this.vy * dt; if (G.inside && this.vy < 0 && this.y - this.gy < .4) { this.y = damp(this.y, this.gy, 18, dt); this.vy = -1; } if (this.y <= this.gy) { this.y = damp(this.y, this.gy, 26, dt); if (this.y > this.gy - .02) this.y = Math.max(this.y, this.gy); this.vy = Math.max(0, this.vy); }
     // 展开脚下
     const cx = Math.round(this.x), cz = Math.round(this.z);
-    if (cx !== this.cx || cz !== this.cz) { this.cx = cx; this.cz = cz; if (G.inside) { if (t && t.cell && t.cell.out) Room.leave(false, t.cell.gate); } else if (W.reveal(cx, cz, this.vision + (t && t.ch.edge ? 1 : 0))) Sound.play('reveal'); if (!G.inside && !G.space) arrive(); if (!(t && t.props.some(p => p.pad))) this.pad = null; }
-    if (t) for (const p of t.props) if (p.pad && this.pad !== t && Math.hypot(this.x - t.x, this.z - t.z) < .4) { const to = p.pad, d = Math.hypot(to.x - t.x, to.z - t.z); this.fly = { x0: this.x, z0: this.z, y0: this.y, x1: to.x, z1: to.z, y1: to.y, t: 0, dur: .7 + d * .05, to }; this.a = Math.atan2(to.x - t.x, to.z - t.z); this.inv = 2; Sound.play('jump'); break; }
+    if (cx !== this.cx || cz !== this.cz) { this.cx = cx; this.cz = cz; if (G.inside) { if (t && t.cell && t.cell.out) Room.leave(false, t.cell.gate); } else if (W.reveal(cx, cz, this.vision + (t && t.ch.edge ? 1 : 0))) Sound.play('reveal'); if (!G.inside && !G.space) arrive(); }
+
     if (I.down || I.tap || K.KeyJ) this.attack(); I.tap = false;
     // 动画
     this.walk += dt * (moving ? 12 : 0); const w = moving || wt ? Math.sin(this.walk) : 0, sw = this.swing;
@@ -154,11 +154,20 @@ class Player {
     if (t.pit && this.roll <= 0) { const dx = t.pit[0] - this.x, dz = t.pit[1] - this.z, d = Math.hypot(dx, dz); if (d > .25) this.move(dx / d * 1.5 * dt, dz / d * 1.5 * dt); if (rnd() < .2) burst(this.x, t.y + .1, this.z, 1, '#e8c070', 1.4); }
   }
   get vision() { return CFG.revealRadius + G.shelter.fx('vision') + (buff('sight') ? 1 : 0); }
+  jump() {
+    if (G.hold > 0 || Reveal.cur || this.dead || this.fly || this.roll > 0 || this.vy > 0 || this.y > this.gy + .05) return;
+    const t = G.world.tileAt(this.x, this.z);
+    if (!G.inside && t) for (const p of t.props) if (p.pad && Math.hypot(this.x - t.x, this.z - t.z) < .72) { const to = p.pad, d = Math.hypot(to.x - t.x, to.z - t.z); this.fly = { x0: this.x, z0: this.z, y0: this.y, x1: to.x, z1: to.z, y1: to.y, t: 0, dur: .7 + d * .05, to }; this.a = Math.atan2(to.x - t.x, to.z - t.z); this.inv = 2; Sound.play('jump'); return; }
+    const a = Math.hypot(this.vx, this.vz) > .5 ? Math.atan2(this.vx, this.vz) : this.a;
+    if (!G.inside && leapGap(this, a)) return;
+    this.vy = 5;
+    Sound.play('jump');
+  }
   dodge() {
-    if (G.inside) { if (this.y <= this.gy + .02) this.vy = 5; return; }
+    if (G.inside) return this.jump();
     if (G.hold > 0 || Reveal.cur || this.dead || this.fly || this.roll > 0) return; const two = this.h.girl && this.hop === 1 && G.clock - this.hopT < .75; if (this.cds.roll > 0 && !two) return; // 女主角可以接连跃两次，每次短一些
     this.hop = two ? 2 : 1; this.hopT = G.clock; this.cds.roll = buff('roll') ? .32 : two ? 1 : .75; this.roll = .3; this.slide = false; this.inv = Math.max(this.inv, .36); this.hurtT = 0;
-    this.ra = Math.hypot(this.vx, this.vz) > .5 ? Math.atan2(this.vx, this.vz) : this.a; if (leapGap(this, this.ra)) { this.roll = 0; return; } this.a = this.ra; Sound.play('swing');
+    this.ra = Math.hypot(this.vx, this.vz) > .5 ? Math.atan2(this.vx, this.vz) : this.a; this.a = this.ra; Sound.play('swing');
   }
   aimAt() {
     if (G.inside) { // 平视：准星方向上有敌人就锁定它的距离，否则取视线落地处
@@ -230,17 +239,17 @@ function interact() {
   const cx = Math.round(P.x), cz = Math.round(P.z);
   for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
     const t = G.world.tiles.get(tkey(cx + a, cz + b)); if (!t || !t.shown) continue;
-    for (const p of t.props) { if (p.gone) continue; if (p.hut) { p.doors.forEach((d, i) => { const q = Math.hypot(p.x + d.x + DIR[d.dir][0] * .3 - P.x, p.z + d.z + DIR[d.dir][1] * .3 - P.z); if (q < Math.min(bd, 1.1)) { bd = q; best = { text: '进入' + HUTS[p.hut].name, run: () => Room.enter(p, i) }; } }); continue; } const d = Math.hypot(p.x - P.x, p.z - P.z); if (d > bd) continue;
-      if (p.chest && !p.opened) { best = { text: '打开宝箱', run: () => openChest(p) }; bd = d; }
-      else if (p.cave) { best = { text: '进入地洞', run: () => Cave.enter(p) }; bd = d; }
-      else if (p.exit) { best = { text: '爬出地洞', run: () => Cave.leave() }; bd = d; }
-      else if (p.poi) { const q = poiAction(p); if (q) { best = q; bd = d; } }
-      else if (p.gate) { const q = gateAction(p); if (q) { best = q; bd = d; } }
-      else if (p.fix) { best = { text: `修好木桥（木材 ${G.inv.wood || 0}/8）`, run: () => { if (!G.shelter.pay({ wood: 8 })) { Sound.play('no'); toast('木材不够'); return; } G.world.openLink(p.fix, P); Sound.play('level'); } }; bd = d; } }
+    for (const p of t.props) { if (p.gone) continue; if (p.hut) { p.doors.forEach((d, i) => { const q = Math.hypot(p.x + d.x + DIR[d.dir][0] * .3 - P.x, p.z + d.z + DIR[d.dir][1] * .3 - P.z); if (q < Math.min(bd, 1.1)) { bd = q; best = { anchor: { x: p.x + d.x, z: p.z + d.z, y: t.y }, text: '进入' + HUTS[p.hut].name, run: () => Room.enter(p, i) }; } }); continue; } const d = Math.hypot(p.x - P.x, p.z - P.z); if (d > bd) continue;
+      if (p.chest && !p.opened) { best = { anchor: p, chest: p, text: '打开宝箱', run: () => openChest(p) }; bd = d; }
+      else if (p.cave) { best = { anchor: p, text: '进入地洞', run: () => Cave.enter(p) }; bd = d; }
+      else if (p.exit) { best = { anchor: p, text: '爬出地洞', run: () => Cave.leave() }; bd = d; }
+      else if (p.poi) { const q = poiAction(p); if (q) { best = { ...q, anchor: p }; bd = d; } }
+      else if (p.gate) { const q = gateAction(p); if (q) { best = { ...q, anchor: p }; bd = d; } }
+      else if (p.fix) { best = { anchor: p, text: `修好木桥（木材 ${G.inv.wood || 0}/8）`, run: () => { if (!G.shelter.pay({ wood: 8 })) { Sound.play('no'); toast('木材不够'); return; } G.world.openLink(p.fix, P); Sound.play('level'); } }; bd = d; } }
   }
-  for (const w of G.wild) { const d = Math.hypot(w.x - P.x, w.z - P.z); if (d < bd && w.m.visible && !w.gone) { bd = d; best = { text: `带${ANIMALS[w.k].name}回家（麦穗 ${G.inv.food || 0}/3）`, run: () => tame(w) }; } }
+  for (const w of G.wild) { const d = Math.hypot(w.x - P.x, w.z - P.z); if (d < bd && w.m.visible && !w.gone) { bd = d; best = { anchor: w, text: `带${ANIMALS[w.k].name}回家（麦穗 ${G.inv.food || 0}/3）`, run: () => tame(w) }; } }
   if (!best && !G.space) best = Farm.target(P, 1.1);
-  if (!best && G.shelter.seen && !G.shelter.swap) { bd = 1.4; G.shelter.doors.forEach((d, i) => { const q = Math.hypot(P.x - d.x - DIR[d.dir][0] * .4, P.z - d.z - DIR[d.dir][1] * .4); if (q < bd) { bd = q; best = { text: '进入' + G.shelter.e.name, run: () => Room.enter(null, i) }; } }); }
+  if (!best && G.shelter.seen && !G.shelter.swap) { bd = 1.4; G.shelter.doors.forEach((d, i) => { const q = Math.hypot(P.x - d.x - DIR[d.dir][0] * .4, P.z - d.z - DIR[d.dir][1] * .4); if (q < bd) { bd = q; best = { anchor: d, text: '进入' + G.shelter.e.name, run: () => Room.enter(null, i) }; } }); }
   return best;
 }
 

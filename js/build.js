@@ -9,7 +9,10 @@ function rollPrint(ring, gold) {
   const q = rnd.weight([[0, Math.max(1, 9 - b * 1.6)], [1, 3 + b], [2, Math.max(0, b * 1.3 - .8) * luck], [3, Math.max(0, b * .7 - 1.6) * luck], [4, Math.max(0, b * .35 - 1.2) * luck]]);
   let r = Object.keys(ROUTES).filter(k => !S.owns(k + lv)); if (!r.length) r = Object.keys(ROUTES); return { id: rnd.pick(r) + lv, q };
 }
-function givePrint(p) { G.shelter.d.prints.push(p); if (!G.shelter.d.track && CAT[p.id].lv === G.shelter.best + 1) G.shelter.d.track = { id: p.id, q: p.q }; Reveal.queue.push(p); save(); }
+function givePrint(p) {
+  const d = G.shelter.d;
+  p.q = d.printPeak[p.id] = Math.max(p.q, d.printPeak[p.id] || 0);
+  d.prints.push(p); if (!G.shelter.d.track && CAT[p.id].lv === G.shelter.best + 1) G.shelter.d.track = { id: p.id, q: p.q }; Reveal.queue.push(p); save(); }
 
 /* 演出：起跳 → 双手上举 → 微缩模型在头顶展开 */
 const Reveal = {

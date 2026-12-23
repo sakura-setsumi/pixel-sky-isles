@@ -121,25 +121,54 @@ addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'Escape') { if (!G.playing) return; if (UI.cur && UI.cur !== 'death') UI.close(); else UI.open('pause'); return; } if (typing(e) || !G.playing) return;
   const panel = { KeyB: 'shelter', KeyC: 'craft', KeyN: 'notes', KeyM: 'map' }[e.code]; if (panel && UI.cur !== 'death') { if (!e.repeat) UI.open(panel); e.preventDefault(); return; } if (G.paused) return;
   if (/^(Space|Arrow|Digit)/.test(e.code)) e.preventDefault(); if (e.repeat) return; Input.keys[e.code] = true; if (Reveal.cur) { if (/Space|KeyE|Enter/.test(e.code)) Reveal.skip(); return; } if (!G.inside && !(G.hold > 0)) { if (e.code === 'KeyZ') Cam.goal -= Math.PI / 2; if (e.code === 'KeyX') Cam.goal += Math.PI / 2; }
-  if (e.code === 'Space') G.player.dodge(); if (e.code === 'KeyE') UI.target && UI.target.run(); if (e.code === 'KeyQ') Gear.eat(0); if (e.code === 'KeyR') Gear.eat(1); if (e.code === 'KeyT') Gear.torch(); if (e.code === 'KeyG') Farm.till(); if (e.code === 'KeyH') goHome(); if (e.code === 'KeyF') fullscreen();
+  if (e.code === 'Space') G.player.jump(); if (e.code === 'KeyE') UI.target && UI.target.run(); if (e.code === 'KeyQ') Gear.eat(0); if (e.code === 'KeyR') Gear.eat(1); if (e.code === 'KeyT') Gear.torch(); if (e.code === 'KeyG') Farm.till(); if (e.code === 'KeyH') goHome(); if (e.code === 'KeyF') fullscreen();
 });
 addEventListener('keyup', e => { delete Input.keys[e.code]; }); addEventListener('blur', () => { Input.keys = {}; Input.down = false; });
-const cv = $('#gl'); let drag = null; cv.addEventListener('contextmenu', e => e.preventDefault());
+const cv = $('#gl'); let drag = null, orbit = null;
+addEventListener('blur', () => { orbit = drag = null; });
+addEventListener('pointercancel', () => { orbit = drag = null; Input.down = false; }); cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
   if (!G.playing || G.paused) return; if (Reveal.cur) { Reveal.skip(); return; }
+  if (G.inside && e.button === 0 && Look.locked && UI.target?.lockedChest) { UI.target.run(); return; }
   if (G.inside) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; Look.moved = 0; const hit = e.button === 0 && e.pointerType !== 'touch' && Room.fight(); if (hit) Input.down = Input.tap = true; if (Look.locked) { if (!hit && e.button === 0 && UI.target) UI.target.run(); } else if (e.pointerType !== 'touch') Look.lock(); return; }
-  if (e.pointerType === 'touch') return; Input.mx = e.clientX; Input.my = e.clientY; if (e.button === 0) Input.down = Input.tap = true;
+  if (e.pointerType === 'touch') return;
+  Input.mx = e.clientX; Input.my = e.clientY;
+  if (e.button === 2) {
+    cv.setPointerCapture(e.pointerId);
+    orbit = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: Cam.goal, moved: false };
+  }
+  if (e.button === 0) {
+    const target = interact();
+    if (target?.chest) {
+      _p.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
+      ray.setFromCamera(_p, Cam.c);
+      if (ray.intersectObject(target.chest.mesh).length) { target.run(); return; }
+    }
+    Input.down = Input.tap = true;
+  }
 });
 addEventListener('pointermove', e => {
+  if (orbit?.id === e.pointerId && !G.paused && !G.inside) {
+    const dx = e.clientX - orbit.x;
+    if (Math.hypot(dx, e.clientY - orbit.y) > 5) orbit.moved = true;
+    if (orbit.moved) Cam.goal = orbit.yaw - dx * .007;
+  }
   if (G.inside) { if (Look.locked) Look.turn(e.movementX, e.movementY); else if (drag && drag.id === e.pointerId) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; Look.turn(-dx, -dy, .005); drag.x = e.clientX; drag.y = e.clientY; } return; }
   if (e.pointerType === 'touch') return; Input.mx = e.clientX; Input.my = e.clientY;
 });
-addEventListener('pointerup', e => { drag = null; if (e.button === 0) Input.down = false; });
+addEventListener('pointerup', e => {
+  drag = null;
+  if (orbit?.id === e.pointerId) {
+    if (e.button === 2 && !orbit.moved && Math.hypot(e.clientX - orbit.x, e.clientY - orbit.y) <= 5 && G.playing && !G.paused && !G.inside) G.player.dodge();
+    orbit = null;
+  }
+  if (e.button === 0) Input.down = false;
+});
 cv.addEventListener('wheel', e => { if (G.playing && !G.inside) { Cam.dist = clamp(Cam.dist + Math.sign(e.deltaY) * 1.2, 10, 26); e.preventDefault(); } }, { passive: false });
 Input.touch = matchMedia('(pointer:coarse)').matches;
 { const st = $('#stick'), nub = st.firstElementChild; const mv = e => { const r = st.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } Input.stick = { x, y }; nub.style.transform = `translate(${x * 34}px,${y * 34}px)`; };
   st.onpointerdown = e => { st.setPointerCapture(e.pointerId); mv(e); }; st.onpointermove = e => Input.stick && mv(e); st.onpointerup = st.onpointercancel = () => { Input.stick = null; nub.style.transform = ''; };
-  $('#tAtk').onpointerdown = () => Input.down = Input.tap = true; $('#tAtk').onpointerup = $('#tAtk').onpointercancel = () => Input.down = false; $('#tDodge').onpointerdown = () => G.player.dodge(); $('#tUse').onpointerdown = () => UI.target && UI.target.run(); }
+  $('#tAtk').onpointerdown = () => Input.down = Input.tap = true; $('#tAtk').onpointerup = $('#tAtk').onpointercancel = () => Input.down = false; $('#tJump').onpointerdown = () => G.player.jump(); $('#tDodge').onpointerdown = () => G.player.dodge(); $('#tUse').onpointerdown = () => UI.target && UI.target.run(); }
 
 /* ---- 天光 ---- */
 const SKY = { c: new THREE.Color('#8c929c'), n: 0 }, _t = new THREE.Color(), DAY = new THREE.Color('#fff1d6'), DUSK = new THREE.Color('#ff8a4a'), DAWN = new THREE.Color('#ffb890'), NIGHT = new THREE.Color('#6f8cf0'), H_DAY = new THREE.Color('#ffffff'), H_NIGHT = new THREE.Color('#5f78d8'), H_DUSK = new THREE.Color('#ffc8b0');
@@ -200,7 +229,7 @@ function frame(ms) {
   requestAnimationFrame(frame); const rawMs = ms - last, dt = Math.min(.05, (ms - last) / 1000 || .016); last = ms; const time = ms / 1000;
   if (G.playing && !G.paused) step(dt); if (demo) { demo.w.update(dt, time, 0, 0); for (const k in demo.heroes) { const h = demo.heroes[k], on = k === PICK, e = Math.sin(time * 6); if (h.girl) { const T = Girl.stand(time); if (on) { T.armL = [-.3, 0, -2.5]; T.handL = [0, 0, -.25 + e * .4]; T.head = [0, 0, .12]; } Girl.set(h, T, 10, dt); Girl.sway(h, dt, h.root.rotation.y, 0, 0, time); } else { h.armL.rotation.x = damp(h.armL.rotation.x, on ? -2.7 : 0, 9, dt); h.armL.rotation.z = on ? e * .3 : -.06; h.head.rotation.z = Math.sin(time * 2) * .06; } h.root.position.y = h.y0 + (on ? Math.max(0, Math.sin(time * 4)) * .1 : 0); } demo.foes.forEach((f, i) => { f.scale.y = 1 + Math.sin(time * 5 + i) * .05; }); }
   if (UI.dirty) { UI.dirty = false; resize(); } LIQ_T.value = time % 5000; Music.update(dt); light(dt); Lights.update(dt, time); camera(dt, time); { const I = G.playing && !G.space && G.world.islandAt(Cam.x, Cam.z); Air.update(dt, time, I ? I.biome : 'home'); } for (const m of clouds) { const u = m.userData; u.x += u.v * dt; const wrap = (v, c) => { while (v - c > 24) v -= 48; while (v - c < -24) v += 48; return v; }; u.x = wrap(u.x, Cam.x); u.z = wrap(u.z, Cam.z); m.position.set(u.x, u.y + Math.sin(time * .5 + u.v * 40) * .15, u.z); let o = .96; if (demo) { _v.copy(m.position).project(Cam.c); if (_v.x < -.12 && Math.abs(_v.y) < .6) o = 0; } m.material.opacity = damp(m.material.opacity, o, 4, dt); m.visible = m.material.opacity > .02 && !G.inside && !G.space; }
-  UI.floats(dt); if (Gfx.n++ & 1) renderMirror(); tune(rawMs); renderer.render(scene, Cam.c);
+  UI.positionPrompt(); UI.floats(dt); if (Gfx.n++ & 1) renderMirror(); tune(rawMs); renderer.render(scene, Cam.c);
 }
 UI.init(iconMaker()); resize(); addEventListener('resize', resize); makeDemo();
 document.querySelectorAll('#pick button').forEach(b => { const h = makeHero({}, b.dataset.k); h.root.rotation.y = .1; h.root.scale.setScalar(h.girl ? 1.22 : 1.1); h.root.position.y = -.09; if (!h.girl) { h.armL.rotation.z = -.25; h.armR.rotation.z = .25; } b.querySelector('img').src = UI.render1(h.root); h.root.traverse(m => m.geometry && m.geometry.dispose()); }); $('#loading').remove(); const old = readSave(); $('#btnContinue').hidden = !old; showPick(old && old.sex || 'm'); $('#title').classList.add('ready'); Gfx.boot = performance.now() | 0;

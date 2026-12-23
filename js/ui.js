@@ -55,6 +55,17 @@ const UI = {
       g.beginPath(); g.moveTo(X, Y); g.lineTo(X, Y - 15 * k); g.lineTo(X + 11 * k, Y - 10.5 * k); g.lineTo(X, Y - 6 * k); g.lineWidth = 5 * k; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#e5333f'; g.fill(); g.lineWidth = 2 * k; g.strokeStyle = '#8a1f28'; g.stroke();
       if (big) { g.font = '700 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#fff'; g.strokeText('出生点', X, Y + 19); g.fillStyle = '#27324a'; g.fillText('出生点', X, Y + 19); } }
   },
+  positionPrompt() {
+    const a = this.target?.anchor, p = $('#prompt');
+    if (!a || !G.playing) { p.hidden = true; return; }
+    const y = a.t?.y ?? a.y ?? G.world.tileAt(a.x, a.z)?.y ?? G.player.gy;
+    _v.set(a.x, y + (G.inside ? 1.05 : 1.35), a.z).project(Cam.c);
+    p.hidden = _v.z > 1 || _v.z < -1;
+    if (p.hidden) return;
+    const edge = p.offsetWidth / 2 + 8;
+    p.style.left = clamp((_v.x + 1) * innerWidth / 2, edge, innerWidth - edge) + 'px';
+    p.style.top = clamp((1 - _v.y) * innerHeight / 2, p.offsetHeight + 14, innerHeight - 12) + 'px';
+  },
   floats(dt) { for (let i = Floats.length - 1; i >= 0; i--) { const f = Floats[i]; f.t += dt; if (f.t > .8) { f.e.remove(); Floats.splice(i, 1); continue; } _v.set(f.x, f.y + f.t * 1.2, f.z).project(Cam.c); f.e.style.transform = `translate(${(_v.x + 1) / 2 * innerWidth}px,${(1 - _v.y) / 2 * innerHeight}px) translate(-50%,-50%) scale(${f.t < .1 ? .6 + f.t * 6 : 1.2 - f.t * .4})`; f.e.style.opacity = Math.min(1, (0.8 - f.t) * 4); } },
 
   open(n, o) { if (!G.playing || G.player.dead || Reveal.cur || G.hold > 0) return; if (this.cur === n) { this.close(); return; } this.cur = n; this.bonus = false; Object.assign(this, o); G.paused = true; Input.down = false; Input.keys = {}; const w = Look.want; if (document.pointerLockElement) document.exitPointerLock(); Look.want = w; $('#modal').hidden = false; Sound.play('ui'); this.render(); },
@@ -72,13 +83,13 @@ const UI = {
     if (this.tab === 'now') {
       b = `<div class="hero"><img alt="" src="${this.icons['print:' + d.id]}"><div><h3><span class="lvl">${S.lv} 级</span><span style="color:${Q.col}">${Q.name}</span></h3>${this.gives(d.id, d.q)}<p>采集：力道 ${gather().pow.toFixed(1)} 倍，一次最多 ${gather().n} 个，多得 ${Math.round((gather().more - 1) * 100)}%</p><p>耐久 ${Math.round(d.hp)} / ${S.maxHp}</p></div><img class="wp" alt="${S.e.wname}" src="${this.icon('wpn:' + d.id + '@' + d.id)}"></div>`;
       if (d.broken) b += `<div class="row"><div><strong>庇护所受损，被动效果已失效</strong>${this.cost(S.repairCost())}</div><button data-a="repair" ${dis(S.can(S.repairCost()))}>修理</button></div>`;
-      b += `<div class="row"><div><strong>${S.best < 20 ? `可以建造 ${S.best + 1} 级及以下的庇护所` : '所有等级都可以建造'}</strong><p>图纸在蓝宝箱和野外建筑里。换了庇护所，衣架、武器台和随身工作台做的东西都跟着换。</p></div><button class="alt" data-a="tab" data-t="prints">看图纸</button></div>`;
+      b += `<div class="row"><div><strong>${S.best < 20 ? `可以建造 ${S.best + 1} 级及以下的庇护所` : '所有等级都可以建造'}</strong><p>蓝宝箱有 25% 的概率掉落图纸。同款图纸品质不会低于已获得的最高品质。换了庇护所，衣架、武器台和随身工作台做的东西都跟着换。</p></div><button class="alt" data-a="tab" data-t="prints">看图纸</button></div>`;
       b += `<div class="row"><div><strong>休息</strong><p>${isRaidDay(G.day) && G.raidDone !== G.day ? '今晚睡不着，只能歇到天黑。' : '睡到明天早上，恢复全部生命。'}</p></div><button data-a="sleep" ${dis(!G.raid)}>休息</button></div>`;
     } else if (this.tab === 'prints') {
       const m = new Map(); d.prints.forEach((x, i) => { const k = x.id + x.q + !!x.built; m.has(k) ? m.get(k).n++ : m.set(k, { ...x, i, n: 1 }); });
       const L = [...m.values()].sort((a, c) => S.allowed(c) - S.allowed(a) || CAT[c.id].lv - CAT[a.id].lv || c.q - a.q);
       for (let lv = 1; lv < 20; lv++) { const n = S.spare(lv).length; if (n >= 3) b += `<div class="row"><div><strong>${lv} 级图纸有 ${n} 张</strong><p>用三张换一张 ${lv + 1} 级图纸</p></div><button class="alt" data-a="fuse" data-l="${lv}" ${dis(!G.raid)}>兑换</button></div>`; }
-      b += '<div class="cards">' + (L.map(x => { const e = CAT[x.id], ok = S.allowed(x), c = S.costOf(x), T = d.track && samePrint(d.track, x); return `<article class="${ok ? '' : 'far'}" style="--q:${QUALITY[x.q].col}"><img alt="" src="${this.icons['print:' + x.id]}"><h4><span class="lvl">${e.lv} 级</span>${e.name}</h4><small>${QUALITY[x.q].name}${x.n > 1 ? '，持有 ' + x.n : ''}</small><div class="gives">${this.gives(x.id, x.q)}</div>${x.built ? '<p class="tip">建过，换回来不用材料</p>' : this.cost(c)}<div>${ok ? `<button data-a="construct" data-i="${x.i}" ${dis(!G.raid && S.can(c))}>${x.built ? '换回' : '建造'}</button>${x.built ? '' : `<button class="alt" data-a="track" data-i="${x.i}">${T ? '停止追踪' : '追踪材料'}</button>`}` : `<p class="tip">先建过 ${e.lv - 1} 级才能建</p>`}</div></article>`; }).join('') || '<p>还没有备用图纸。去找宝箱吧。</p>') + '</div>';
+      b += '<div class="cards">' + (L.map(x => { const e = CAT[x.id], ok = S.allowed(x), c = S.costOf(x), T = d.track && samePrint(d.track, x); return `<article class="${ok ? '' : 'far'}" style="--q:${QUALITY[x.q].col}"><img alt="" src="${this.icons['print:' + x.id]}"><h4><span class="lvl">${e.lv} 级</span>${e.name}</h4><small>${QUALITY[x.q].name}${x.n > 1 ? '，持有 ' + x.n : ''}</small><div class="gives">${this.gives(x.id, x.q)}</div>${x.built ? '<p class="tip">建过，换回来不用材料</p>' : this.cost(c)}<div>${ok ? `<button data-a="construct" data-i="${x.i}" ${dis(!G.raid && S.can(c))}>${x.built ? '换回' : '建造'}</button>${x.built ? '' : `<button class="alt" data-a="track" data-i="${x.i}">${T ? '停止追踪' : '追踪材料'}</button>`}` : `<p class="tip">先建过 ${e.lv - 1} 级才能建</p>`}<button class="alt" data-a="discardPrint" data-i="${x.i}">丢弃一张</button></div></article>`; }).join('') || '<p>还没有备用图纸。去找宝箱吧。</p>') + '</div>';
     } else if (this.tab === 'tools') {
       b = '<p class="tip">有些路要靠工具才能通过。做一次，永久有效。</p>' + Object.entries(TOOLS).map(([k, T]) => { const have = G.tools[k], ok = S.best >= T.lv, tr = d.track && d.track.tool === k; return `<div class="row"><img alt="" src="${this.icons['tool:' + k]}"><div><strong>${T.name}</strong><p>${T.txt}</p>${have ? '' : ok ? this.cost(T.cost) : `<p class="tip">庇护所建到 ${T.lv} 级后能做</p>`}</div>${have ? '<b class="done">已拥有</b>' : ok ? `<button class="alt" data-a="trackTool" data-k="${k}">${tr ? '停止追踪' : '追踪材料'}</button><button data-a="craft" data-k="${k}" ${dis(S.can(T.cost))}>制作</button>` : ''}</div>`; }).join('') + `<div class="row"><img alt="" src="${this.icons.shard}"><div><strong>魔法水晶　${G.inv.shard || 0} 颗</strong><p>唤醒古代传送门，每座用一颗。藏在野外建筑和蓝宝箱里。</p></div></div>`;
     } else {
@@ -122,7 +133,7 @@ const UI = {
   },
   v_map() { return `<header><h2>走过的地方</h2><button class="x" data-a="close" aria-label="关闭">×</button></header><canvas id="bigmap" width="720" height="460"></canvas><p class="tip">${G.shelter.here ? '在主岛时，点一座去过的岛可以乘气球前往。' : '按 H 可以回家。在主岛打开地图，能乘气球前往去过的岛。'}</p>`; },
   v_pause() {
-    const K = [['WASD / 方向键', '移动'], ['鼠标左键 / J', '攻击；身边没有怪物时用工具采集'], ['空格', '翻滚，过程中不会受伤；面前有一格空隙时跳过去'], ['E', '互动，进出建筑'], ['C', '随身工作台：做工具和食物'], ['Q / R', '吃随身带的两种食物'], ['T', '点燃或收起火把'], ['G', '用锄头在主岛翻地，再按 E 播种、收割'], ['H', '回家（原地等待 3 秒）'], ['F', '全屏'], ['Z / X', '把视角转 90 度'], ['滚轮', '缩放视角'], ['屋内移动鼠标', '转头，左键使用家具；屋里有怪物时左键攻击']];
+    const K = [['WASD / 方向键', '移动'], ['鼠标左键 / J', '攻击；身边没有怪物时用工具采集'], ['空格', '跳跃、跨越一格空隙或使用跳台'], ['鼠标右键', '点击翻滚，拖动旋转视角'], ['E', '互动，进出建筑'], ['C', '随身工作台：做工具和食物'], ['Q / R', '吃随身带的两种食物'], ['T', '点燃或收起火把'], ['G', '用锄头在主岛翻地，再按 E 播种、收割'], ['H', '回家（原地等待 3 秒）'], ['F', '全屏'], ['Z / X', '把视角转 90 度'], ['滚轮', '缩放视角'], ['屋内移动鼠标', '转头，左键使用家具；屋里有怪物时左键攻击']];
     return `<header><h2>暂停</h2><button class="x" data-a="close" aria-label="关闭">×</button></header><dl>${K.map(k => `<dt>${k[0]}</dt><dd>${k[1]}</dd>`).join('')}</dl><div class="end"><button data-a="close">继续</button><button class="alt" data-a="full">${document.fullscreenElement ? '退出全屏' : '全屏'}</button><button class="alt" data-a="music">音乐：${Music.on ? '开' : '关'}</button><button class="alt" data-a="sound">声音：${Sound.on ? '开' : '关'}</button><button class="alt" data-a="gfx">倒影：${Gfx.reflect ? '开' : '关'}</button><button class="alt" data-a="title">保存并回标题</button></div>`;
   },
   death(raid, lost) { setTimeout(() => { this.cur = 'death'; this.dm = { raid, lost }; $('#modal').hidden = false; this.render(); }, 1100); },
@@ -141,6 +152,14 @@ const UI = {
       case 'repair': S.repair(); break; case 'construct': if (S.construct(S.d.prints[+D.i])) { this.close(); return; } break; case 'fuse': S.fuse(+D.l); this.close(); return;
       case 'craft': { const T = TOOLS[D.k]; if (S.pay(T.cost)) { G.tools[D.k] = 1; if (S.d.track && S.d.track.tool === D.k) S.d.track = null; Sound.play('level'); toast('做好了' + T.name, null, 'tool:' + D.k); save(); } break; }
       case 'trackTool': if (S.d.track && S.d.track.tool === D.k) S.d.track = null; else { S.d.track = { tool: D.k }; this.close(); return; } break; case 'full': fullscreen(); break; case 'music': Music.on = !Music.on; break;
+      case 'discardPrint': {
+        const d = S.d, p = d.prints[+D.i];
+        if (!p || !confirm('确定丢弃一张「' + CAT[p.id].name + '」图纸吗？' + (p.built ? '将失去免费换回的机会。' : ''))) return;
+        d.prints.splice(+D.i, 1);
+        if (samePrint(d.track, p) && !d.prints.some(x => !x.built && samePrint(x, p))) d.track = null;
+        save();
+        break;
+      }
       case 'track': { const p = S.d.prints[+D.i]; if (samePrint(S.d.track, p)) S.d.track = null; else { S.d.track = { id: p.id, q: p.q }; this.close(); return; } break; }
       case 'free': { const i = S.d.animals.findIndex(a => a.k === D.k); S.d.animals.splice(i, 1); S.beasts.forEach(x => S.group.remove(x.m)); S.beasts = []; S.syncBeasts(); break; }
       case 'sleep': this.close(); sleep(); return;

@@ -129,8 +129,8 @@ const Farm = {
   },
   target(P, bd) {
     let best = null; for (const f of G.farm) { const d = Math.hypot(f.x - P.x, f.z - P.z); if (d >= bd) continue; const a = this.age(f); if (a >= 0 && a < 1) { continue; } bd = d; best = f; } if (!best) return null; const f = best;
-    if (f.t == null) return { d: bd, text: `播种（麦穗 ${G.inv.food || 0}/1）`, run: () => { if (!G.shelter.pay({ food: 1 })) { toast('没有麦穗当种子，去割一点野麦'); Sound.play('no'); return; } f.t = this.now(); Sound.play('reveal'); burst(f.x, P.y + .3, f.z, 6, '#f5c94c', 1.6); } };
-    return { d: bd, text: '收割麦子', run: () => { f.t = null; const n = 3 + rnd.int(0, 2) + (f.lv / 5 | 0); for (let i = 0; i < n; i++) dropPick('food', f.x, f.z); Sound.play('chop'); burst(f.x, P.y + .5, f.z, 14, '#f5c94c', 3); } };
+    if (f.t == null) return { anchor: f, d: bd, text: `播种（麦穗 ${G.inv.food || 0}/1）`, run: () => { if (!G.shelter.pay({ food: 1 })) { toast('没有麦穗当种子，去割一点野麦'); Sound.play('no'); return; } f.t = this.now(); Sound.play('reveal'); burst(f.x, P.y + .3, f.z, 6, '#f5c94c', 1.6); } };
+    return { anchor: f, d: bd, text: '收割麦子', run: () => { f.t = null; const n = 3 + rnd.int(0, 2) + (f.lv / 5 | 0); for (let i = 0; i < n; i++) dropPick('food', f.x, f.z); Sound.play('chop'); burst(f.x, P.y + .5, f.z, 14, '#f5c94c', 3); } };
   },
   update(dt) {
     this.g.visible = !G.inside && !G.space; if ((this.k = (this.k || 0) - dt) > 0) return; this.k = .25;
