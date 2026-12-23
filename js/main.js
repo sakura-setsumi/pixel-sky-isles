@@ -92,6 +92,17 @@ function sleep() {
   setTimeout(() => { const tonight = isRaidDay(G.day) && G.raidDone !== G.day; if (tonight) G.time = Math.max(G.time, CFG.duskAt - .02); else { G.shelter.ripen(1.06 - G.time); G.time = 0; newDay(); G.time = .06; } G.player.hp = G.player.maxHp; f.classList.remove('sleep'); G.paused = false; Sound.play('heal'); }, 700);
 }
 function warp(x, z) { Room.leave(true); Cave.leave(true); const P = G.player; burst(P.x, P.y + .5, P.z, 20, '#ffffff', 4); const t = G.world.tileAt(x, z); P.x = x; P.z = z; P.y = P.gy = t ? t.y : 0; P.vx = P.vz = 0; P.cx = null; P.pad = t; Cam.snap = true; P.inv = 1.5; Sound.play('jump'); }
+function useScroll() {
+  const P = G.player;
+  if (P.dead || P.fly || G.hold > 0 || Reveal.cur) return;
+  if (G.raid) return toast('围攻期间无法使用回城卷轴');
+  if (!G.space && !G.inside && G.shelter.near(P, 5)) return toast('已经在家附近了');
+  if (!G.inv.scroll) return toast('没有回城卷轴，按 H 可以免费回家');
+  G.inv.scroll--;
+  P.recall = P.vy = 0;
+  warp(G.shelter.front.x, G.shelter.front.z);
+  save();
+}
 function goHome() { const P = G.player; if (P.recall > 0 || G.raid || P.dead || P.fly || G.hold > 0 || Reveal.cur) return; if (G.shelter.near(P, 5)) return; P.recall = 3; P.rx = P.x; P.rz = P.z; toast('站住别动，3 秒后回家'); }
 
 /* ---- 屋内的平视视角：鼠标直接转头；锁不住鼠标时改为按住拖动 ---- */
@@ -121,7 +132,7 @@ addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'Escape') { if (!G.playing) return; if (UI.cur && UI.cur !== 'death') UI.close(); else UI.open('pause'); return; } if (typing(e) || !G.playing) return;
   const panel = { KeyB: 'shelter', KeyC: 'craft', KeyN: 'notes', KeyM: 'map' }[e.code]; if (panel && UI.cur !== 'death') { if (!e.repeat) UI.open(panel); e.preventDefault(); return; } if (G.paused) return;
   if (/^(Space|Arrow|Digit)/.test(e.code)) e.preventDefault(); if (e.repeat) return; Input.keys[e.code] = true; if (Reveal.cur) { if (/Space|KeyE|Enter/.test(e.code)) Reveal.skip(); return; } if (!G.inside && !(G.hold > 0)) { if (e.code === 'KeyZ') Cam.goal -= Math.PI / 2; if (e.code === 'KeyX') Cam.goal += Math.PI / 2; }
-  if (e.code === 'Space') G.player.jump(); if (e.code === 'KeyE') UI.target && UI.target.run(); if (e.code === 'KeyQ') Gear.eat(0); if (e.code === 'KeyR') Gear.eat(1); if (e.code === 'KeyT') Gear.torch(); if (e.code === 'KeyG') Farm.till(); if (e.code === 'KeyH') goHome(); if (e.code === 'KeyF') fullscreen();
+  if (e.code === 'Space') G.player.jump(); if (e.code === 'KeyE') UI.target && UI.target.run(); if (e.code === 'KeyQ') Gear.eat(0); if (e.code === 'KeyR') Gear.eat(1); if (e.code === 'KeyT') Gear.torch(); if (e.code === 'KeyG') Farm.till(); if (e.code === 'KeyH') goHome(); if (e.code === 'KeyV') useScroll(); if (e.code === 'KeyF') fullscreen();
 });
 addEventListener('keyup', e => { delete Input.keys[e.code]; }); addEventListener('blur', () => { Input.keys = {}; Input.down = false; });
 const cv = $('#gl'); let drag = null, orbit = null;

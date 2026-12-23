@@ -7,7 +7,7 @@ function rollPrint(ring, gold) {
   const S = G.shelter, cap = S.best + 1, luck = 1 + S.fx('luck'), hold = S.d.prints.some(p => CAT[p.id].lv === cap);
   const lv = clamp(cap + rnd.weight([[0, hold ? 4 : 8], [-1, 2.5], [1, gold ? 2.5 : 1.2], [2, gold ? 1.2 : .3]]), 1, 20), b = ring + (gold ? 1.6 : 0);
   const q = rnd.weight([[0, Math.max(1, 9 - b * 1.6)], [1, 3 + b], [2, Math.max(0, b * 1.3 - .8) * luck], [3, Math.max(0, b * .7 - 1.6) * luck], [4, Math.max(0, b * .35 - 1.2) * luck]]);
-  let r = Object.keys(ROUTES).filter(k => !S.owns(k + lv)); if (!r.length) r = Object.keys(ROUTES); return { id: rnd.pick(r) + lv, q };
+  let r = Object.keys(ROUTES).filter(k => !S.owns(k + lv)); if (!r.length) r = Object.keys(ROUTES); return { id: rnd.pick(r) + lv, q: Math.min(3, q) };
 }
 function givePrint(p) {
   const d = G.shelter.d;

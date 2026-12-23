@@ -37,12 +37,12 @@ function killFoe(e) {
   if (e.dead) return; const y = e.y;
   if (e.k === 'boomshroom' && e.freeze <= 0 && !e.quiet) { const x = e.x, z = e.z, d = e.dmg; zone({ x, z, r: 1.7, delay: .45, dmg: d, boom: () => { Sound.play('boom'); burst(x, y + .3, z, 24, '#ff6a3a', 5); } }); }
   removeFoe(e); burst(e.x, y + .5, e.z, e.def.boss ? 70 : 16, geoTint(e.k), e.def.boss ? 7 : 3.6); Sound.play(e.def.boss ? 'boom' : 'pick');
-  G.kills = G.kills || {}; G.kills[e.k] = (G.kills[e.k] || 0) + 1; if (e.elite) { dropPick('shard', e.x, e.z); dropPick('meal', e.x, e.z, 2); } if (e.k === 'mimic') for (let i = 0; i < 5; i++) dropPick(rnd.pick(['wood', 'stone', 'sand', 'spore', 'meal']), e.x, e.z, 2); if (e.sp === 'room') Room.felled(); if (e.home) { e.home.alive--; if (e.home.alive <= 0) cleared(e.home); }
+  G.kills = G.kills || {}; G.kills[e.k] = (G.kills[e.k] || 0) + 1; if (e.elite) { dropPick('shard', e.x, e.z); dropPick('meal', e.x, e.z, 2); } if (e.k === 'mimic') for (let i = 0; i < 5; i++) dropPick(rnd.pick(['wood', 'stone', 'sand', 'spore', 'meal']), e.x, e.z, 2); if (e.sp === 'room') Room.felled(); if (e.home) { if (e.k === 'king') G.world.sv(e.home).bossDefeated = true; e.home.alive--; if (e.home.alive <= 0) cleared(e.home); }
   for (let i = buff('luck') ? 2 : 1; i--;) if (rnd() < (buff('luck') ? .6 : .3)) dropPick(rnd() < .4 ? 'meal' : 'food', e.x, e.z);
   const I = e.home || e.isl; if (I && rnd() < .5) dropPick(PROPS[I.B.props[0][0]].drop[0], e.x, e.z);
 }
 const geoTint = k => ({ slime: '#7ad15a', bee: '#ffcb3d', boar: '#8d5b45', ent: '#57b565', cactus: '#55b06a', scorpion: '#c65a3a', boomshroom: '#ff4545', sporecap: '#7a4fc9', snowman: '#ffffff', wolf: '#c5e0f3', magma: '#ff7a2e', firebat: '#ff7a2e', wraith: '#b7a8ff', golem: '#8b90c8', king: '#ffc93d', frog: '#7fae4a', crab: '#ff7a5c', lantern: '#ff8a7a', cavebat: '#7a66a0', spider: '#5f5074', skeleton: '#f5ecd8', mimic: '#c27a46' }[k]);
-function cleared(isl) { G.world.sv(isl).clear = G.day; if (isl.props.some(p => p.chest === 'gold' && !p.opened)) toast(isl.under ? '洞里安静下来，蓝宝箱的锁开了' : '岛上安静下来，蓝宝箱的锁开了'); if (!isl.home) G.world.unfold(isl, G.player.x, G.player.z); G.player.hp = Math.min(G.player.maxHp, G.player.hp + 15); }
+function cleared(isl) { G.world.sv(isl).clear = G.day; if (isl.biome === 'ruins') toast('要塞之王已被击败，彩色宝箱已解锁'); else if (isl.props.some(p => p.chest === 'gold' && !p.opened)) toast(isl.under ? '洞里安静下来，蓝宝箱的锁开了' : '岛上安静下来，蓝宝箱的锁开了'); if (!isl.home) G.world.unfold(isl, G.player.x, G.player.z); G.player.hp = Math.min(G.player.maxHp, G.player.hp + 15); }
 
 /* 踏上新岛 */
 function arrive() {
@@ -56,7 +56,14 @@ function arrive() {
     // 守卫围着蓝宝箱，只有它们锁着箱子；其余的散在岛上各处
     const ruin = isl.biome === 'ruins', power = 1 + (isl.ring - 1) * .28, n = ruin ? 1 : Math.min(8, 3 + isl.ring), gd = isl.gold;
     if (!ruin) { const roam = Math.min(9, 3 + isl.ring); for (let k = 0, tries = 0; k < roam && tries < 90; tries++) { const q = rnd.pick(isl.list); if (q.liq || Math.hypot(q.x - P.x, q.z - P.z) < 5 || !W.free(q.x, q.z, q.y, .34) || q.props.length) continue; const mm = isl.ring > 1 && k === 0 && rnd() < .3; spawnFoe(mm ? 'mimic' : isl.B.foes[k % isl.B.foes.length], q.x, q.z, power).isl = isl; k++; } }
-    for (let k = 0, tries = 0; k < n && tries < 400; tries++) { const q = rnd.pick(isl.list); if (q.liq || gd && !ruin && tries < 300 && Math.hypot(q.x - gd.x, q.z - gd.z) > 5.5 || Math.hypot(q.x - P.x, q.z - P.z) < 4 || !W.free(q.x, q.z, q.y, .34) || q.props.some(p => p.pad)) continue; const e = spawnFoe(isl.biome === 'ruins' ? 'king' : isl.B.foes[k % isl.B.foes.length], q.x, q.z, isl.biome === 'ruins' ? 1 + (isl.ring - 3) * .3 : power); e.home = isl; isl.alive++; if (!ruin && !k && isl.ring > 1 && rnd() < .6) elite(e); k++; }
+    let bossTile;
+    if (ruin && gd) {
+      const distance = t => Math.hypot(t.x - gd.x, t.z - gd.z);
+      const spots = isl.list.filter(t => !t.liq && !t.cell?.isle && !t.props.some(p => p.pad) && W.free(t.x,t.z,t.y,.34));
+      spots.sort((a,b) => distance(a) - distance(b));
+      bossTile = spots.find(t => W.free(t.x,t.z,t.y,FOES.king.r)) || spots[0];
+    }
+    for (let k = 0, tries = 0; k < n && tries < 400; tries++) { const q = bossTile || rnd.pick(isl.list); if (!q || q.liq || gd && !ruin && tries < 300 && Math.hypot(q.x - gd.x, q.z - gd.z) > 5.5 || !ruin && Math.hypot(q.x - P.x, q.z - P.z) < 4 || !W.free(q.x, q.z, q.y, .34) || q.props.some(p => p.pad)) continue; const e = spawnFoe(isl.biome === 'ruins' ? 'king' : isl.B.foes[k % isl.B.foes.length], q.x, q.z, isl.biome === 'ruins' ? 1 + (isl.ring - 3) * .3 : power); e.home = isl; isl.alive++; if (!ruin && !k && isl.ring > 1 && rnd() < .6) elite(e); k++; }
   }
 }
 function foeMove(e, dx, dz) {

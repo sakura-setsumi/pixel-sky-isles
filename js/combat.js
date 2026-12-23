@@ -123,7 +123,9 @@ class Player {
     if (K.KeyW || K.ArrowUp) iz--; if (K.KeyS || K.ArrowDown) iz++; if (K.KeyA || K.ArrowLeft) ix--; if (K.KeyD || K.ArrowRight) ix++;
     if (I.stick && !(G.hold > 0)) { ix = I.stick.x; iz = I.stick.y; }
     const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; }
-    const c = G.inside ? Math.cos(Look.yaw) : Math.cos(Cam.yaw), s = G.inside ? Math.sin(Look.yaw) : Math.sin(Cam.yaw), wx = ix * c + iz * s, wz = -ix * s + iz * c, on = G.inside ? null : W.tileAt(this.x, this.z), wet = on && on.liq && this.y < on.y + .3 ? on.liq : null, ice = on && on.kind === 'ice', spd = (G.inside ? 3.4 : 4.5 * (1 + S.fx('speed')) * (bless('speed') ? 1.2 : 1) * (buff('speed') ? 1.25 : 1)) * (this.slow > 0 ? .55 : 1) * (wet ? LIQ[wet].slow : on && on.kind === 'sand' ? .62 : 1); this.slow -= dt; if (on) this.terrain(on, wet, dt);
+    // 室外按最接近镜头朝向的方块轴移动。
+    const axis = G.inside ? Look.yaw : Math.round(Cam.yaw / (Math.PI / 2)) * (Math.PI / 2);
+    const c = Math.cos(axis), s = Math.sin(axis), wx = ix * c + iz * s, wz = -ix * s + iz * c, on = G.inside ? null : W.tileAt(this.x, this.z), wet = on && on.liq && this.y < on.y + .3 ? on.liq : null, ice = on && on.kind === 'ice', spd = (G.inside ? 3.4 : 4.5 * (1 + S.fx('speed')) * (bless('speed') ? 1.2 : 1) * (buff('speed') ? 1.25 : 1)) * (this.slow > 0 ? .55 : 1) * (wet ? LIQ[wet].slow : on && on.kind === 'sand' ? .62 : 1); this.slow -= dt; if (on) this.terrain(on, wet, dt);
     if (this.roll > 0) { this.roll -= dt; { const v = h.girl && !this.slide ? 8.6 : 11; this.move(Math.sin(this.ra) * v * dt, Math.cos(this.ra) * v * dt); }; if (this.roll <= 0) this.slide = false; }
     else { const grip = ice ? 1.7 : 14; this.vx = damp(this.vx, wx * spd, grip, dt); this.vz = damp(this.vz, wz * spd, grip, dt); this.move(this.vx * dt, this.vz * dt); }
     const moving = Math.hypot(this.vx, this.vz) > .5;
@@ -144,11 +146,13 @@ class Player {
     h.body.position.y = .42 + Math.abs(w) * .04; h.head.position.y = .62 + Math.abs(w) * .05 + (moving ? 0 : Math.sin(time * 2.4) * .012); h.head.rotation.z = w * .04;
     if (sw > 0) { if (this.act === 'chop') { const k = 1 - sw; h.armR.rotation.x = k < .3 ? lerp(-.6, -2.7, k / .3) : lerp(-2.7, -.35, Math.min(1, (k - .3) / .35)); h.armR.rotation.y = -.25; h.body.rotation.x = k < .3 ? -.08 : .22 * sw + .05; } else if (this.act === 'swing') { h.armR.rotation.x = -1.5; h.armR.rotation.y = (this.combo ? 1 : -1) * lerp(-1.3, 1.5, 1 - sw); } else h.armR.rotation.x = -1.5; } else h.armR.rotation.y = 0;
     h.root.position.set(this.x, this.y, this.z); this.spinT = Math.max(0, (this.spinT || 0) - dt); h.root.rotation.set(this.roll > 0 && !this.slide ? (1 - this.roll / .3) * TAU : this.slide ? .35 : 0, this.a + (this.spinT > 0 ? this.spinT * 26 : 0), 0, 'YXZ'); }
+    wade(this, t, dt);
+    h.root.position.y -= this.immersion;
     h.root.visible = !G.inside && !(Cam.zoom > .8) && !(this.inv > 0 && this.hurtT > 0 && Math.sin(time * 40) > .3); this.hurtT -= dt;
   }
   /* 脚下的地形各有脾气：岩浆灼人，温泉养人，流沙往中心拽 */
   terrain(t, wet, dt) {
-    if (wet && Math.hypot(this.vx, this.vz) > 1 && rnd() < .25) burst(this.x, t.y + .15, this.z, 1, LIQ[wet].b, 1.8);
+    if (wet && wet !== 'water' && wet !== 'spa' && Math.hypot(this.vx, this.vz) > 1 && rnd() < .25) burst(this.x, t.y + .15, this.z, 1, LIQ[wet].b, 1.8);
     if (wet === 'lava' && this.roll <= 0 && !buff('fire') && hurtPlayer(7 + (t.ch.ring || 1) * 3, this.x + Math.sin(this.a), this.z + Math.cos(this.a))) { burst(this.x, t.y + .3, this.z, 14, '#ff8d3a', 3); Sound.play('fire'); }
     if (wet === 'spa' && this.hp < this.maxHp) { this.hp = Math.min(this.maxHp, this.hp + this.maxHp * .05 * dt); if (rnd() < .12) burst(this.x, t.y + .5, this.z, 1, '#8ddf7c', 2); }
     if (t.pit && this.roll <= 0) { const dx = t.pit[0] - this.x, dz = t.pit[1] - this.z, d = Math.hypot(dx, dz); if (d > .25) this.move(dx / d * 1.5 * dt, dz / d * 1.5 * dt); if (rnd() < .2) burst(this.x, t.y + .1, this.z, 1, '#e8c070', 1.4); }
@@ -183,7 +187,7 @@ class Player {
     // 身边没有怪物时专心干活：抡起对应的工具，不放武器招式
     const near = nearProps(W2.r + .4).filter(p => { const d = Math.hypot(p.x - this.x, p.z - this.z); return d < W2.r + (p.r || .3) && (d < .8 || Math.abs(angDiff(A.a, Math.atan2(p.x - this.x, p.z - this.z))) < 1.25); }).slice(0, W2.n);
     if (!foe && near.length) {
-      const k = near.map(needOf).find(k => k && G.gear[k]) || null; this.cd = .42; this.a = Math.atan2(near[0].x - this.x, near[0].z - this.z); this.swing = 1; this.act = 'chop'; Gear.show(k); this.useT = .5; Sound.play('swing'); G.later.push([.13, () => near.forEach(p => p.gone || hitProp(p))]); return;
+      const k = near.map(needOf).find(k => k && G.gear[k]) || null; this.cd = .42 / (1 + toolBonus(k) * .5); this.a = Math.atan2(near[0].x - this.x, near[0].z - this.z); this.swing = 1; this.act = 'chop'; Gear.show(k); this.useT = .5; Sound.play('swing'); G.later.push([.13, () => near.forEach(p => p.gone || hitProp(p))]); return;
     }
     Gear.show(null); this.useT = 0; const melee = /slash|wave|thrust|smash|quake|dash|leap|whirl/.test(a.k);
     this.cd = D.cd; this.a = A.a; this.swing = 1; this.act = melee ? 'swing' : 'point'; this.combo ^= 1;
@@ -212,6 +216,7 @@ function respawn() {
 
 /* ---- 采集与互动 ---- */
 /* 采集能力随庇护所等级提高：每下的力道、一次能采几个、够得着多远、多掉多少 */
+const toolBonus = k => k && G.gear[k] ? (CAT[G.gear[k].id].lv - 1) * .08 : 0;
 const gather = () => { const l = G.shelter.lv; return { pow: 1 + (l - 1) / 5, n: 2 + (l / 4 | 0), r: 1.6 + l * .05, more: (1 + (l - 1) * .06) * (bless('gather') ? 1.5 : 1) * (buff('gather') ? 1.6 : 1), pull: 2.6 + l * .16 }; };
 function nearProps(r) {
   const P = G.player, o = [], cx = Math.round(P.x), cz = Math.round(P.z);
@@ -225,7 +230,7 @@ function bareHand(p, need) {
   if (!(G.hintT > G.clock)) { G.hintT = G.clock + 6; toast(`${need === 'axe' ? '砍它要用斧子' : '敲它要用镐子'}，按 C 在随身工作台做一把`); }
 }
 function hitProp(p) {
-  const W = gather(), need = needOf(p); if (need && !G.gear[need]) return bareHand(p, need); if (need) Gear.wearOut(need); p.hp -= W.pow; Sound.play('chop'); const D = PROPS[p.type], col = { wood: '#c98a55', stone: '#aab2c0', food: '#f5c94c' }[D.drop[0]] || '#ffffff'; burst(p.x, p.t.y + .5, p.z, 6, col, 2.4);
+  const W = gather(), need = needOf(p); if (need && !G.gear[need]) return bareHand(p, need); p.hp -= W.pow * (1 + toolBonus(need)); if (need) Gear.wearOut(need); Sound.play('chop'); const D = PROPS[p.type], col = { wood: '#c98a55', stone: '#aab2c0', food: '#f5c94c' }[D.drop[0]] || '#ffffff'; burst(p.x, p.t.y + .5, p.z, 6, col, 2.4);
   if (p.mesh) { const m = p.mesh; G.fx.push({ m: null, life: .22, max: .22, up(f) { m.rotation.z = Math.sin(f.life * 50) * f.life * .8; } }); }
   if (p.hp > .01) return;
   let n = rnd.int(D.drop[1], D.drop[2]) + (p.ch.ring >> 1); n = Math.floor(n * W.more * (1 + G.shelter.fx('gather')) + rnd()); const big = Math.ceil(n / 5);
@@ -240,7 +245,7 @@ function interact() {
   for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
     const t = G.world.tiles.get(tkey(cx + a, cz + b)); if (!t || !t.shown) continue;
     for (const p of t.props) { if (p.gone) continue; if (p.hut) { p.doors.forEach((d, i) => { const q = Math.hypot(p.x + d.x + DIR[d.dir][0] * .3 - P.x, p.z + d.z + DIR[d.dir][1] * .3 - P.z); if (q < Math.min(bd, 1.1)) { bd = q; best = { anchor: { x: p.x + d.x, z: p.z + d.z, y: t.y }, text: '进入' + HUTS[p.hut].name, run: () => Room.enter(p, i) }; } }); continue; } const d = Math.hypot(p.x - P.x, p.z - P.z); if (d > bd) continue;
-      if (p.chest && !p.opened) { best = { anchor: p, chest: p, text: '打开宝箱', run: () => openChest(p) }; bd = d; }
+      if (p.chest && !p.opened) { best = { anchor: p, chest: p, text: '打开' + ({wood:'普通', gold:'蓝色', red:'红色', rainbow:'彩色'}[p.chest] || '') + '宝箱', run: () => openChest(p) }; bd = d; }
       else if (p.cave) { best = { anchor: p, text: '进入地洞', run: () => Cave.enter(p) }; bd = d; }
       else if (p.exit) { best = { anchor: p, text: '爬出地洞', run: () => Cave.leave() }; bd = d; }
       else if (p.poi) { const q = poiAction(p); if (q) { best = { ...q, anchor: p }; bd = d; } }

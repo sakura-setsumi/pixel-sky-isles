@@ -96,6 +96,29 @@ biomeTable = function (ring) {
 
 /* ---- 流动液体：花纹按世界坐标计算，所以相邻方块连成一整片；侧面自动成为瀑布 ---- */
 const LIQ_T = { value: 0 };
+const wakes = { value: Array.from({length:6}, () => new THREE.Vector4(0,0,-10,0)) };
+let wakeIndex = 0;
+function wade(P, t, dt) {
+  const contact = !G.inside && t && (t.liq === 'water' || t.liq === 'spa') && P.y <= t.y + .1;
+  P.immersion = damp(P.immersion || 0, contact ? .32 : 0, 16, dt);
+  if (!contact) { P.inWater = false; return; }
+  const speed = Math.hypot(P.vx,P.vz), entry = !P.inWater;
+  P.inWater = true;
+  P.splashTimer = (P.splashTimer || 0) - dt;
+  if (!entry && P.splashTimer > 0) return;
+  const moving = speed > .45, power = entry ? 1 : moving ? Math.min(.9,.4+speed*.1) : .24;
+  P.splashTimer = moving ? Math.max(.12,.3-speed*.035) : .72;
+  const x = P.x - P.vx*.045, z = P.z - P.vz*.045;
+  wakes.value[wakeIndex++ % 6].set(x,z,LIQ_T.value,power);
+  if (moving || entry) Sound.noise(entry ? .24 : .12, power*.14, 1600 + rnd()*1100);
+  const n = entry ? 16 : moving ? Math.ceil(8*power) : 2;
+  for (let i=0; i<n && Bits.list.length<Bits.max; i++) {
+    const a = rnd()*TAU, u = Math.sin(a), v = Math.cos(a), push = power*(.6+rnd());
+    Bits.list.push({x:x+u*.22,y:t.y+.14,z:z+v*.22,
+      vx:u*push+(t.fx||0)*.6-P.vx*.12, vz:v*push+(t.fz||0)*.6-P.vz*.12,
+      vy:power*(1.4+rnd()*2),life:.12+power*.22,s:.35+rnd()*.5,c:rnd()<.5?'#eaffff':'#93dcff'});
+  }
+}
 const LIQ = {
   water: { a: '#3fa9e8', b: '#a6ecff', g: .1, sp: .9, slow: .78, bed: '#4c9ccf' }, lava: { a: '#ff5a14', b: '#ffd34a', d: '#4a2424', g: 1.25, sp: .55, slow: .6, bed: '#ff6a2b' },
   mud: { a: '#5b4c34', b: '#8f9a4e', g: .04, sp: .25, slow: .55, bed: '#54472f' }, spore: { a: '#7a5fd0', b: '#8ff5e0', g: .45, sp: .5, slow: .8, bed: '#7a66c4' },
@@ -106,19 +129,37 @@ function liqMat(k) {
   const L = LIQ[k]; if (L.mat) return L.mat; const m = L.mat = new THREE.MeshStandardMaterial({ roughness: k === 'lava' ? .7 : .22 }), C = c => { const q = new THREE.Color(c); return `vec3(${q.r.toFixed(4)},${q.g.toFixed(4)},${q.b.toFixed(4)})`; };
   m.onBeforeCompile = s => {
     s.uniforms.uT = LIQ_T;
+    s.uniforms.uWake = wakes;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aFlow;varying vec3 vW;varying vec3 vF;varying float vUp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;vF=aFlow;vUp=normal.y;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-uniform float uT;varying vec3 vW;varying vec3 vF;varying float vUp;
+uniform vec4 uWake[6];uniform float uT;varying vec3 vW;varying vec3 vF;varying float vUp;
 float lh(vec2 p){p=mod(p,289.);return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float ln(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(lh(i),lh(i+vec2(1,0)),f.x),mix(lh(i+vec2(0,1)),lh(i+vec2(1,1)),f.x),f.y);}
 float lf=0.;`).replace('#include <color_fragment>', `
 bool top=abs(vUp)>.5;vec2 q=mod(vW.xz,1000.);vec2 fl=vF.xy;
 vec2 p=top?vec2(dot(q,vec2(-fl.y,fl.x))*1.5,dot(q,fl)*.75-uT*${L.sp.toFixed(2)}):vec2((q.x+q.y)*2.2,vW.y*.9+uT*${(L.sp * 1.3 + .8).toFixed(2)});
 p+=vec2(ln(p*.7+uT*.12),ln(p*.7+7.))*.9;
-float n=ln(p)*.62+ln(p*2.3+3.)*.38;n=floor(n*7.)/7.;
+float n=ln(p)*.62+ln(p*2.3+3.)*.38;
+${k==='water'||k==='spa'?'':'n=floor(n*7.)/7.;'}
 if(vF.z>-90.&&!top&&n+.25>(vW.y-vF.z)*.8)discard;
-${k === 'lava' ? `float cr=smoothstep(.5,.6,n);diffuseColor.rgb=mix(mix(${C(L.a)},${C(L.b)},smoothstep(.45,.2,n)),${C(L.d)},cr*(top?.9:.45));lf=1.-cr*.92;` : `float fo=smoothstep(${top_()},n);diffuseColor.rgb=mix(${C(L.a)},${C(L.b)},fo*(top?.75:1.));lf=.35+fo*.65;`}`)
+${k === 'lava' ? `float cr=smoothstep(.5,.6,n);diffuseColor.rgb=mix(mix(${C(L.a)},${C(L.b)},smoothstep(.45,.2,n)),${C(L.d)},cr*(top?.9:.45));lf=1.-cr*.92;` : `float fo=smoothstep(${top_()},n);diffuseColor.rgb=mix(${C(L.a)},${C(L.b)},fo*(top?.75:1.));lf=.35+fo*.65;`}
+${k==='water'||k==='spa' ? `
+if(top){
+  float wave=sin(p.y*11.+n*9.)*.5+.5;
+  float glint=pow(wave,9.)*smoothstep(.34,.76,n);
+  float foam=0.;
+  for(int i=0;i<6;i++){
+    vec4 w=uWake[i];float age=uT-w.z;
+    if(age>=0.&&age<1.2){
+      vec2 delta=vW.xz-w.xy-fl*age*.52;
+      float d=length(delta)-.22-age*1.4;
+      foam+=w.w*(1.-age/1.2)*(1.-smoothstep(.015,.105,abs(d+.045*sin(n*19.))));
+    }
+  }
+  diffuseColor.rgb=mix(diffuseColor.rgb*(.78+.28*n),vec3(.84,.98,1.),clamp(glint*.48+foam,0.,1.));
+}else diffuseColor.rgb+=vec3(.23,.29,.32)*smoothstep(.53,.79,n);
+` : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*lf*${L.g.toFixed(2)};`);
   };
   m.customProgramCacheKey = () => 'liq' + k; return m;
@@ -130,7 +171,7 @@ class LiqLayer {
     let n = 0; for (const t of ch.list) if (t.liq === k) n += 1 + (t.falls ? t.falls.length : 0); const g = LIQ_GEO.clone(); this.flow = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); g.setAttribute('aFlow', this.flow);
     this.m = new THREE.InstancedMesh(g, liqMat(k), n); this.m.count = 0; this.m.frustumCulled = false; this.m.receiveShadow = true; ch.group.add(this.m); this.n = 0;
   }
-  show(t) { t.ls = this.n; this.n += 1 + (t.falls ? t.falls.length : 0); this.m.count = this.n; for (let i = t.ls; i < this.n; i++) { const f = i > t.ls ? t.falls[i - t.ls - 1] : null; this.flow.setXYZ(i, t.fx, t.fz, f && f[3] ? t.y - f[2] : -99); } this.flow.needsUpdate = true; }
+  show(t) { t.ls = this.n; this.n += 1 + (t.falls ? t.falls.length : 0); this.m.count = this.n; for (let i = t.ls; i < this.n; i++) { const f = i > t.ls ? t.falls[i - t.ls - 1] : null; this.flow.setXYZ(i, t.fx ?? .5, t.fz ?? .86, f && f[3] ? t.y - f[2] : -99); } this.flow.needsUpdate = true; }
   write(t, s, y) {
     _m.makeScale(s, .2 * s, s).setPosition(t.x, y + .02, t.z); this.m.setMatrixAt(t.ls, _m);
     if (t.falls) t.falls.forEach(([dx, dz, len], i) => { const L = len * s; _m.makeScale(dx ? .14 : s, L, dz ? .14 : s).setPosition(t.x + dx * .46, y + .11 - L / 2, t.z + dz * .46); this.m.setMatrixAt(t.ls + 1 + i, _m); });

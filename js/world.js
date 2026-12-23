@@ -81,6 +81,19 @@ class World {
   islandAt(x, z) { const [i, j] = this.cellOf(x, z); return this.islands.get(i + ',' + j); }
   sv(ch) { return this.saved[ch.key] || (this.saved[ch.key] = {}); }
 
+  extraChests(ch) {
+    // 最后添加，保留旧地图上采集物和建筑的存档序号。
+    const r = RNG(hash(ch.i, ch.j, this.seed, 313));
+    const spots = ch.list.filter(t => !t.liq && !t.props.length && !t.cell?.use && !t.cell?.axis && !t.cell?.hop && !t.cell?.isle && !t.cell?.cause && (!ch.home || Math.hypot(t.x, t.z) > 10));
+    const put = (kind, cid) => {
+      if (!spots.length) return;
+      const [t] = spots.splice(r.int(0, spots.length - 1), 1);
+      return ch.addProp(t, {wood:'chest',red:'redchest',gold:'goldchest'}[kind], {solid:true, r:.45, chest:kind, cid});
+    };
+    if (r() < .4) put('red', 'red');
+    if ((ch.home || ch.biome === 'ruins') && r() < .6) put('gold', 'blue');
+    for (let i = 0; i < (ch.home ? 4 : 2); i++) put('wood', 'common' + i);
+  }
   biomeOf(i, j) {
     if (this.o.biomes) return this.o.biomes[i + ',' + j] || 'grass';
     if (!i && !j) return 'home';
@@ -103,7 +116,7 @@ class World {
     const R = demo ? 3.6 + r() * .9 : home ? CFG.homeRadius : 12 + r() * 3.4;
     const offset = this.o.shuffled ? 4 : 2;
     Object.assign(ch, { key, i, j, isl: true, home, ring: Math.max(Math.abs(i), Math.abs(j)), R, cx: i * this.S + (home ? 0 : r.int(-offset, offset)), cz: j * this.S + (home ? 0 : r.int(-offset, offset)), biome: this.biomeOf(i, j), base: home ? 0 : r.pick([-1.2, 0, 0, 1.2]) });
-    ch.B = BIOMES[ch.biome]; if (!demo) { this.raise(ch, r); this.restore(ch); return ch; }
+    ch.B = BIOMES[ch.biome]; if (!demo) { this.raise(ch, r); this.extraChests(ch); this.restore(ch); return ch; }
     const p1 = r() * 6, p2 = r() * 6, hs = new Map(), cells = [];
     for (let z = -9; z <= 9; z++) for (let x = -9; x <= 9; x++) {
       const d = Math.cbrt(Math.abs(x) ** 3 + Math.abs(z) ** 3), a = Math.atan2(z, x);
@@ -140,7 +153,7 @@ class World {
     });
     if (demo) return;
     const take = () => open.length ? open.splice(r.int(0, open.length - 1), 1)[0] : null;
-    if (ch.home) { const t = this.tileAt(3, 4); t.props.length = 0; ch.addProp(t, 'goldchest', { solid: true, r: .45, chest: 'first' }); return; }
+    if (ch.home) { const t = this.tileAt(3, 4); t.props.length = 0; ch.addProp(t, 'chest', { solid: true, r: .45, chest: 'wood', cid: 'first' }); return; }
     const a = take(); if (a) ch.addProp(a, 'chest', { solid: true, r: .4, chest: 'wood' });
     const b = take(); if (b) ch.addProp(b, 'goldchest', { solid: true, r: .45, chest: 'gold' });
     if (ch.biome === 'ruins') { const t = this.tileAt(ch.cx - 2, ch.cz - 2); if (t) { t.props.length = 0; const g = hutGeo('castle'); ch.addProp(t, 'castle', { solid: true, r: 1.5, hut: 'castle', doors: g.doors, geo: g.geo }); } }

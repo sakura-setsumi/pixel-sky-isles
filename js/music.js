@@ -36,32 +36,9 @@ const INST = {
   cello: { len: 1.2, v: .24, held: [.03, .12], f: (o, f) => { const a = []; for (let k = 1; k < 14; k++) a.push(1 / k * (1 + Math.exp(-(((f * k - 420) / 200) ** 2)))); Synth.held(o, f, a, 2, .002, .08); } },
   taiko: { len: 1.4, v: .7, f: (o, f) => Synth.drum(o, f, 1, .8) }, hand: { len: .5, v: .5, f: (o, f) => Synth.drum(o, f, .32, .9) }, shaker: { len: .11, v: .12, f: o => Synth.shake(o) }
 };
-/* 旋律写法：拍:音高:时值 */
-const mel = s => s.split('|').map(b => b.trim() ? b.trim().split(' ').map(n => n.split(':').map(Number)) : []);
-const TUNES = {
-  /* 晴空：草原、森林、家园的白天。吉他、长笛、拇指琴 */
-  day: { bpm: 94, beats: 4, vol: 1, wet: .22, ch: [[43, 55, 59, 62], [42, 57, 62, 66], [40, 55, 59, 64], [48, 55, 60, 64], [43, 55, 59, 62], [40, 55, 59, 64], [45, 57, 60, 64], [38, 57, 62, 66], [48, 55, 60, 64], [50, 57, 62, 66], [47, 54, 59, 62], [40, 55, 59, 64], [48, 55, 60, 64], [43, 55, 59, 62], [45, 57, 60, 64], [38, 57, 62, 66]],
-    mel: mel('0:74:1 1:71:.5 1.5:74:.5 2:79:1.8|0:78:1 1:76:.5 1.5:74:.5 2:69:1.8|0:71:1 1:74:.5 1.5:76:.5 2:79:1 3:76:1|0:76:1.5 1.5:74:.5 2:72:1 3:76:1|0:74:1 1:71:.5 1.5:74:.5 2:79:1 3:81:1|0:83:1.5 1.5:81:.5 2:79:1 3:76:1|0:76:1 1:79:.5 1.5:81:.5 2:84:1 3:83:1|0:81:3|0:79:.5 .5:76:.5 1:72:1 2:76:.5 2.5:79:1.5|0:78:.5 .5:81:.5 1:78:1 2:74:2|0:74:.5 .5:78:.5 1:83:1 2:81:.5 2.5:78:1.5|0:79:1 1:76:1 2:71:2|0:76:.5 .5:79:.5 1:84:1 2:83:.5 2.5:79:1.5|0:83:1 1:79:1 2:74:2|0:72:1 1:76:.5 1.5:79:.5 2:81:1 3:79:1|0:78:1 1:76:1 2:74:1.8'),
-    bar(p, n, c, m, round) { [0, 1, 2, 3, 2, 1, 3, 2].forEach((k, i) => p('guitar', c[k], i * .5, i ? .5 : .85)); if (round % 3 !== 2) m.forEach(([b, k, d]) => p(n < 8 ? 'flute' : 'kalimba', k, b, n < 8 ? .7 : .85, d)); else if (n % 2 === 0) p('kalimba', c[3] + 12, 1, .5), p('kalimba', c[2] + 12, 2.5, .4); if (n > 7 || round % 2) for (let i = 0; i < 8; i++) p('shaker', 60, i * .5, i % 2 ? .4 : .8); if (n > 7) p('strings', c[2], 0, .4, 4); } },
-  /* 夜灯：夜晚与屋内。钢琴、弦乐 */
-  night: { bpm: 68, beats: 3, vol: 1.4, wet: .36, ch: [[41, 53, 57, 60, 64], [40, 52, 55, 60, 64], [38, 53, 57, 60, 65], [45, 52, 57, 60, 64], [46, 53, 58, 62, 65], [45, 53, 57, 60, 65], [43, 53, 58, 62, 67], [48, 52, 55, 58, 64]],
-    mel: mel('0:72:1.5 1.5:69:.5 2:72:1|0:76:2 2:72:1|0:77:1.5 1.5:76:.5 2:72:1|0:69:2.8|0:70:1 1:74:1 2:77:1|0:81:1.5 1.5:79:.5 2:77:1|0:79:1 1:77:1 2:74:1|0:76:2.8'),
-    bar(p, n, c, m, round) { [0, 2, 3, 4, 3, 2].forEach((k, i) => p('piano', c[k], i * .5, i ? .42 : .7)); if (round % 3 !== 1) m.forEach(([b, k, d]) => p('piano', k, b, .85, d)); else m.forEach(([b, k, d]) => p('flute', k, b, .5, d)); if (round) { p('strings', c[1], 0, .5, 3); p('strings', c[2], 0, .45, 3); } } },
-  /* 远行：沙漠、熔岩、要塞。古筝、手鼓、低音长笛 */
-  far: { bpm: 100, beats: 4, vol: 1.1, wet: .24, ch: [[38, 50, 57, 62], [38, 50, 57, 62], [36, 48, 55, 60], [38, 50, 57, 62], [43, 50, 58, 62], [41, 48, 57, 60], [45, 52, 57, 61], [38, 50, 57, 62]],
-    mel: mel('0:69:1 1:70:.5 1.5:69:.5 2:65:1 3:62:1|0:64:.5 .5:65:.5 1:69:2.5|0:67:1 1:69:.5 1.5:67:.5 2:64:1 3:60:1|0:62:3|0:74:1 1:72:.5 1.5:70:.5 2:69:1 3:67:1|0:65:.5 .5:67:.5 1:69:1 2:72:1.8|0:73:1 1:70:.5 1.5:69:.5 2:67:.5 2.5:64:1|0:62:3'),
-    bar(p, n, c, m, round) { [[0, 0], [1, 1], [1.5, 2], [2, 3], [2.75, 2], [3.5, 1]].forEach(([b, k]) => p('koto', c[k], b, b ? .5 : .8)); if (round % 3 !== 2) m.forEach(([b, k, d]) => { p(round % 2 ? 'koto' : 'flute', k + (round % 2 ? 0 : 12), b, .75, d); }); [[0, 52, .9], [.75, 70, .4], [1.5, 70, .6], [2, 52, .7], [2.75, 70, .35], [3, 70, .6], [3.5, 76, .4]].forEach(([b, k, v]) => p('hand', k, b, v)); if (n % 4 === 3) p('strings', c[1], 0, .5, 4); } },
-  /* 秘境：荧菇、雪原、群晶。竖琴、木琴、弦乐 */
-  secret: { bpm: 78, beats: 4, vol: 1.1, wet: .42, ch: [[40, 52, 59, 64, 68, 71], [42, 54, 58, 61, 66, 73], [44, 51, 59, 63, 68, 71], [45, 52, 57, 61, 64, 73], [40, 52, 59, 64, 68, 71], [37, 52, 56, 61, 64, 68], [45, 52, 57, 61, 64, 73], [47, 54, 59, 63, 66, 71]],
-    mel: mel('0:83:.5 1.5:80:.5 3:78:.5|1:82:.5 2.5:78:.5|0:80:.5 1:83:.5 2.5:87:.5|1:85:.5 2:83:.5 3.5:80:.5|0:88:.5 1.5:87:.5 3:83:.5|.5:80:.5 2:76:.5|0:81:.5 1:80:.5 2.5:76:.5|0:78:.5 1.5:75:.5 3:71:.5'),
-    bar(p, n, c, m, round) { [0, 1, 2, 3, 4, 5, 4, 3].forEach((k, i) => p('harp', c[k], i * .5, i ? .45 : .75)); if (round % 3 !== 2) m.forEach(([b, k]) => p(round % 2 ? 'kalimba' : 'marimba', k, b, .7)); p('strings', c[2], 0, .42, 4); p('strings', c[4], 0, .36, 4); } },
-  /* 守家：围攻。太鼓、大提琴、古筝 */
-  raid: { bpm: 132, beats: 4, vol: .9, wet: .2, ch: [[38, 50, 57, 62], [38, 50, 57, 62], [34, 46, 58, 62], [36, 48, 55, 60], [38, 50, 57, 62], [43, 50, 58, 62], [34, 46, 58, 65], [33, 45, 57, 61]],
-    mel: mel('0:74:1 1:77:.5 1.5:76:.5 2:74:1 3:69:1|0:74:.5 .5:76:.5 1:77:1 2:81:1.8|0:82:1 1:81:.5 1.5:77:.5 2:74:1 3:77:1|0:79:1 1:76:.5 1.5:72:.5 2:76:1.8|0:77:1 1:81:.5 1.5:79:.5 2:77:1 3:74:1|0:82:1 1:79:1 2:74:1 3:79:1|0:81:1 1:77:1 2:74:1 3:77:1|0:76:1 1:73:1 2:69:1.8'),
-    bar(p, n, c, m, round) { for (let i = 0; i < 8; i++) p('cello', c[i % 4 === 3 ? 2 : i % 2 ? 1 : 0] + (c[0] < 37 ? 12 : 0), i * .5, i % 4 ? .5 : .85, .42); [[0, 40, 1], [1.5, 40, .7], [2, 45, .8], [3, 40, .8], [3.5, 45, .55]].forEach(([b, k, v]) => p('taiko', k, b, v)); if (n % 4 === 3) [2.25, 2.5, 2.75, 3.25, 3.75].forEach(b => p('taiko', 50, b, .5)); if (round % 2 === 0 || n > 3) m.forEach(([b, k, d]) => p('koto', k, b, .8, d)); p('strings', c[2], 0, .5, 4); } }
-};
+/* 背景音乐按岛屿播放录音，短音效继续使用原有乐器。 */
 const Music = {
-  on: true, cur: null, buf: {}, tracks: {}, todo: [], want: null, since: 0,
+  on: true, cur: null, buf: {}, tracks: {}, want: null, since: 0,
   sample(inst, m) {
     const b = inst === 'shaker' ? 60 : Math.round(m / 3) * 3, k = inst + b; if (this.buf[k]) return this.buf[k]; const I = INST[inst], B = new AudioBuffer({ length: I.len * ISR | 0, numberOfChannels: 1, sampleRate: ISR }), o = B.getChannelData(0); I.f(o, 440 * 2 ** ((b - 69) / 12));
     let mx = .001; for (let i = 0; i < o.length; i++) mx = Math.max(mx, Math.abs(o[i])); const n = o.length, fd = Math.min(n * .25, ISR * .4) | 0; for (let i = 0; i < n; i++) o[i] = o[i] / mx * (i > n - fd ? (n - i) / fd : 1); return this.buf[k] = { B, b };
@@ -72,29 +49,34 @@ const Music = {
   },
   /* 音效也用同一套乐器 */
   fx(inst, L, gap, v, when = 0) { if (!Sound.ctx || !Sound.on) return; const t = Sound.ctx.currentTime + when; L.forEach((m, i) => this.note(inst, m, v, t + i * gap, .3)); },
-  init() {
-    const c = Sound.ctx; if (!c || this.rev) return; const n = c.sampleRate * 2.4 | 0, B = c.createBuffer(2, n, c.sampleRate); for (let k = 0; k < 2; k++) { const o = B.getChannelData(k); let lp = 0; for (let i = 0; i < n; i++) { const t = i / n; lp += (.6 - t * .45) * (Math.random() * 2 - 1 - lp); o[i] = lp * (1 - t) ** 3.2 * Math.min(1, i / 300); } }
-    this.rev = c.createConvolver(); this.rev.buffer = B; this.rev.connect(Sound.out);
-  },
-  /* 标题画面时就把会用到的音一个个算好，进游戏后不卡顿 */
-  prepare() {
-    const seen = new Set(); for (const k of ['day', 'night', 'secret', 'far', 'raid']) { const T = TUNES[k]; T.ch.forEach((ch, i) => { for (const r of [0, 1, 2]) T.bar((a, m) => { const b = a + (a === 'shaker' ? 60 : Math.round(m / 3) * 3); if (!seen.has(b)) { seen.add(b); this.todo.push([a, m]); } }, i, ch, T.mel[i], r); }); }
-    const go = () => { const n = this.todo.shift(); if (n) { this.sample(n[0], n[1]); setTimeout(go, 30); } }; setTimeout(go, 600);
-  },
-  track(k) { if (this.tracks[k]) return this.tracks[k]; const c = Sound.ctx, g = c.createGain(), w = c.createGain(); g.gain.value = 0; g.connect(Sound.out); w.gain.value = TUNES[k].wet; g.connect(w); w.connect(this.rev); return this.tracks[k] = { g, n: 0, round: 0, next: 0, off: 0 }; },
-  fade(T, to, sec) { const c = Sound.ctx, p = T.g.gain, now = c.currentTime, v = p.value; p.cancelScheduledValues(now); p.setValueAtTime(v, now); p.linearRampToValueAtTime(to, now + sec); },
   pick() {
-    if (G.raid) return 'raid'; if (G.space) return 'secret'; if (G.inside || SKY.n > .55) return 'night'; const [i, j] = G.world.cellOf(G.player.x, G.player.z), b = G.world.biomeOf(i, j);
-    return /desert|lava|ruins/.test(b) ? 'far' : /mushroom|snow|crystal/.test(b) ? 'secret' : 'day';
+    if (G.inside || G.space) return this.cur || 'home';
+    return G.world.islandAt(G.player.x, G.player.z)?.biome || this.cur || 'home';
   },
   update(dt) {
-    const c = Sound.ctx; if (!c || !G.playing) return; this.init(); if (this.todo.length) return;
-    const w = Sound.on && this.on ? this.pick() : null; if (w !== this.want) { this.want = w; this.since = 0; } this.since += dt; const now = c.currentTime;
-    if (this.want !== this.cur && (this.since > 2 || this.want === 'raid' || !this.want || !this.cur)) { // 旧曲渐弱的同时，新曲稍后渐强
-      const quick = this.want === 'raid', o = this.cur && this.tracks[this.cur], len = !this.want ? 1.2 : quick ? 2.5 : 5; if (o) { this.fade(o, 0, len); o.off = now + len; } this.cur = this.want;
-      if (this.cur) { const T = this.track(this.cur); if (!(T.off > now)) { T.n = 0; T.round = 0; T.next = now + (o ? len * .45 : .4); } T.off = 0; this.fade(T, TUNES[this.cur].vol, len + 1); }
+    if (!G.playing) return;
+    const key = Sound.on && this.on ? this.pick() : null;
+    if (key !== this.want) { this.want = key; this.since = 0; }
+    this.since += dt;
+    const old = this.audio;
+    if (old && this.cur !== key && (!key || this.since > .5)) {
+      old.volume = Math.max(0, old.volume - dt * .18);
+      if (old.volume > 0) return;
+      old.pause();
+      this.cur = this.audio = null;
     }
-    for (const k in this.tracks) { const T = this.tracks[k], U = TUNES[k]; if (k !== this.cur && !(T.off > now)) continue; if (T.next < now - .5) T.next = now + .1; while (T.next < now + 1.1) { const spb = 60 / U.bpm, t0 = T.next; U.bar((a, m, b, v, d = .5) => this.note(a, m, v * (.92 + Math.random() * .16), t0 + b * spb + Math.random() * .012, d * spb, T.g), T.n, U.ch[T.n], U.mel[T.n], T.round); T.next += U.beats * spb; if (++T.n === U.ch.length) { T.n = 0; T.round++; } } }
+    if (!this.audio && key) {
+      const track = this.tracks[key] ||= new Audio('audio/' + key + '.wav');
+      this.cur = key;
+      this.audio = track;
+      track.loop = true;
+      track.volume = 0;
+      track.play().catch(() => {
+        if (this.audio === track) addEventListener('pointerdown', () => {
+          if (this.audio === track) track.play().catch(() => {});
+        }, { once: true });
+      });
+    }
+    if (this.audio && this.cur === key) this.audio.volume = Math.min(.36, this.audio.volume + dt * .12);
   }
 };
-Music.prepare();

@@ -2,7 +2,7 @@
 /* 点光源：场上会发光的东西很多，真正点亮的只有离主角最近的几盏，换灯时先暗下去再亮起来 */
 const GLOWERS = { // 地物：[颜色, 亮度, 高度]
   glowcap: ['', 7, .5], crystal: ['#b8a8ff', 7, .7], crystalspire: ['#b8a8ff', 9, 1], emberrock: ['#ff8d3a', 8, .6], mushbig: ['#8ff5e0', 6, .6], giantmush: ['#8ff5e0', 10, 1.2], icespike: ['#aef0ff', 4, .6], spring: ['#8fe8ff', 7, .6], shrine: ['#ffd76a', 8, .8], runestone: ['#8fe8ff', 6, .7],
-  hut: ['#ffc27a', 12, 1], castle: ['#ffb060', 14, 1.2], cavemouth: ['#ffb060', 7, .6], ropeup: ['#ffe2b0', 9, 1.4], goldchest: ['#ffd76a', 5, .6], vent: ['#ff8d3a', 6, .4], lookout: ['#ffd98a', 8, 1], rail: ['#ffd98a', 5, .8], windgate: ['#a9efd4', 7, 1.2], bouncecap: ['#ff9ac0', 5, .4], pad: ['#8fe8ff', 5, .4], stonering: ['#8fe8ff', 8, .8], obelisk: ['#ffd76a', 8, 1], torii: ['#ff9a7a', 7, 1.4]
+  hut: ['#ffc27a', 12, 1], castle: ['#ffb060', 14, 1.2], cavemouth: ['#ffb060', 7, .6], ropeup: ['#ffe2b0', 9, 1.4], goldchest: ['#72cdff', 5, .6], redchest: ['#ff5544', 6, .6], rainbowchest: ['#ff9aff', 9, .9], vent: ['#ff8d3a', 6, .4], lookout: ['#ffd98a', 8, 1], rail: ['#ffd98a', 5, .8], windgate: ['#a9efd4', 7, 1.2], bouncecap: ['#ff9ac0', 5, .4], pad: ['#8fe8ff', 5, .4], stonering: ['#8fe8ff', 8, .8], obelisk: ['#ffd76a', 8, 1], torii: ['#ff9a7a', 7, 1.4]
 };
 const FIRELIT = /campfire|hearth|fireplace|brazier|candelabra|candles|sconce|stove|forge|range|boiler|lavapool|toro/, GLOWLIT = /lamp|cauldron|reactor|crystalball|crystalcluster|hugegem|neon|hologram|obelisk|aquarium|voidgate|worldtree|console|starglobe|sunemblem|orrery|pond|jukebox/;
 const Lights = {

@@ -150,19 +150,51 @@ class Shelter {
 }
 
 /* ---- 图纸与宝箱 ---- */
-/* 木宝箱只有材料；蓝宝箱才有图纸，每只最多一张 */
+/* 普通箱只出基础材料。其余宝箱分别判定卷轴和图纸。 */
+function rollScroll() {
+  if (rnd() >= .1) return;
+  G.inv.scroll = (G.inv.scroll || 0) + 1;
+  toast('获得回城卷轴，按 V 立即回家', null, 'scroll');
+}
+function chestPrint(kind, ring) {
+  const legendary = kind === 'rainbow', red = kind === 'red';
+  if (!legendary && rnd() >= .25) return;
+  const lo = legendary ? 4 : red ? 2 : 0, hi = legendary ? 4 : lo + 1;
+  const p = rollPrint(ring, true), peak = G.shelter.d.printPeak;
+  if (peak[p.id] > hi) {
+    const pool = Object.keys(CAT).filter(id => !(peak[id] > hi));
+    if (!pool.length) return;
+    const diff = id => Math.abs(CAT[id].lv - CAT[p.id].lv);
+    const min = Math.min(...pool.map(diff));
+    p.id = rnd.pick(pool.filter(id => diff(id) === min));
+  }
+  p.q = rnd.int(lo, hi);
+  givePrint(p);
+}
 function openChest(p) {
-  const gold = p.chest === 'gold', first = p.chest === 'first', isl = p.ch;
   if (p.opened) return;
-  if (gold && !G.world.sv(isl).clear && isl.alive > 0) { toast(`还剩 ${isl.alive} 名守卫，击败后可开箱`); Sound.play('no'); return; }
-  p.opened = true; const s = G.world.sv(isl); (s.open = s.open || []).push(p.cid || p.chest);
-  p.mesh.geometry = geo(gold || first ? 'goldopen' : 'chestopen'); Sound.play('chest'); burst(p.x, p.t.y + .6, p.z, 24, '#ffd84a', 3.4);
-  if (first) { if (rnd() < .25) givePrint({ id: rnd.pick(['b2', 'm2', 'g2']), q: 1 }); for (const k of ['wood', 'wood', 'stone', 'food', 'food', 'meal', 'meal']) dropPick(k, p.x, p.z); return; }
-  const boss = isl.biome === 'ruins' && gold, secret = G.world.secret(isl.i, isl.j);
-  if (gold) { if (rnd() < .25) givePrint(rollPrint(isl.ring + (boss ? 4 : 0) + (secret ? 2 : 0), true)); if (boss || secret || rnd() < .4) dropPick('shard', p.x, p.z, boss ? 2 : 1); }
+  const isl = p.ch, s = G.world.sv(isl), kind = p.chest, boss = kind === 'rainbow';
+  if (boss && !s.bossDefeated && !s.clear) {
+    toast('还剩 1 名要塞之王，击败后可开箱'); Sound.play('no'); return;
+  }
+  if (kind === 'gold' && !s.clear && isl.alive > 0) {
+    toast(`还剩 ${isl.alive} 名守卫，击败后可开箱`); Sound.play('no'); return;
+  }
+  p.opened = true;
+  (s.open ||= []).push(p.cid || kind);
+  p.mesh.geometry = geo(kind === 'wood' ? 'chestopen' : 'goldopen');
+  Sound.play('chest'); burst(p.x, p.t.y + .6, p.z, 24, '#ffd84a', 3.4);
+  if (kind === 'wood') {
+    for (const k of ['wood','stone','food']) dropPick(k, p.x, p.z, rnd.int(1,3));
+    return;
+  }
+  rollScroll();
+  chestPrint(kind, isl.ring);
+  const secret = G.world.secret(isl.i, isl.j);
+  if (boss || secret || rnd() < .4) dropPick('shard', p.x, p.z, boss ? 2 : 1);
   const pool = isl.B.props.map(x => PROPS[x[0]].drop[0]);
-  for (let i = 0; i < ((gold ? 9 : 7) + isl.ring) * (secret ? 2 : 1); i++) dropPick(rnd.pick(pool), p.x, p.z);
-  dropPick('meal', p.x, p.z); if (!gold) dropPick('meal', p.x, p.z);
+  for (let i = 0; i < (9 + isl.ring) * (secret ? 2 : 1); i++) dropPick(rnd.pick(pool), p.x, p.z);
+  dropPick('meal', p.x, p.z);
 }
 
 /* ---- 围攻 ---- */

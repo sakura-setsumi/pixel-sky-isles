@@ -47,7 +47,7 @@ const UI = {
   drawMap(cv, cx, cz, s) {
     const g = cv.getContext('2d'), w = cv.width, h = cv.height, c = Math.cos(Cam.yaw), n = Math.sin(Cam.yaw); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
     g.translate(w / 2, h / 2); g.transform(c * s, n * s, -n * s, c * s, 0, 0); g.translate(-cx, -cz); const R = Math.hypot(w, h) / s / 2 + 1;
-    for (const ch of G.world.chunks()) { if (Math.abs(ch.cx - cx) > R + (ch.under ? 60 : 20) || Math.abs(ch.cz - cz) > R + (ch.under ? 60 : 20)) continue; for (const t of ch.list) if (t.shown) { g.fillStyle = t.kind === 'rock' ? '#2b2531' : t.liq ? LIQ[t.liq].a : t.col; g.fillRect(t.x - .54, t.z - .54, 1.08, 1.08); for (const p of t.props) if (p.hut || p.gate || p.cave || p.exit || (p.chest && !p.opened)) { g.fillStyle = p.hut ? '#fff' : p.cave || p.exit ? '#1d1626' : p.gate ? '#a45cff' : p.chest === 'wood' ? '#ffb700' : '#2f7dff'; g.fillRect(t.x - .8, t.z - .8, 1.6, 1.6); } } }
+    for (const ch of G.world.chunks()) { if (Math.abs(ch.cx - cx) > R + (ch.under ? 60 : 20) || Math.abs(ch.cz - cz) > R + (ch.under ? 60 : 20)) continue; for (const t of ch.list) if (t.shown) { g.fillStyle = t.kind === 'rock' ? '#2b2531' : t.liq ? LIQ[t.liq].a : t.col; g.fillRect(t.x - .54, t.z - .54, 1.08, 1.08); for (const p of t.props) if (p.hut || p.gate || p.cave || p.exit || (p.chest && !p.opened)) { g.fillStyle = p.hut ? '#fff' : p.cave || p.exit ? '#1d1626' : p.gate ? '#a45cff' : ({wood:'#bf8443',gold:'#2f7dff',red:'#ef3449',rainbow:'#ff74ff'})[p.chest]; g.fillRect(t.x - .8, t.z - .8, 1.6, 1.6); } } }
     const dot = (x, z, r, col) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, z, r + 2 / s, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(x, z, r, 0, 7); g.fill(); };
     if (G.shelter.seen) dot(0, 0, 5 / s, '#e8663c'); for (const e of G.enemies) if (e.awake) dot(e.x, e.z, 2.4 / s, '#e5333f'); const me = Track.here(); dot(me.x, me.z, 4 / s, '#2f6fd6');
     // 出生点：小旗；超出范围时贴在地图边缘
@@ -83,7 +83,7 @@ const UI = {
     if (this.tab === 'now') {
       b = `<div class="hero"><img alt="" src="${this.icons['print:' + d.id]}"><div><h3><span class="lvl">${S.lv} 级</span><span style="color:${Q.col}">${Q.name}</span></h3>${this.gives(d.id, d.q)}<p>采集：力道 ${gather().pow.toFixed(1)} 倍，一次最多 ${gather().n} 个，多得 ${Math.round((gather().more - 1) * 100)}%</p><p>耐久 ${Math.round(d.hp)} / ${S.maxHp}</p></div><img class="wp" alt="${S.e.wname}" src="${this.icon('wpn:' + d.id + '@' + d.id)}"></div>`;
       if (d.broken) b += `<div class="row"><div><strong>庇护所受损，被动效果已失效</strong>${this.cost(S.repairCost())}</div><button data-a="repair" ${dis(S.can(S.repairCost()))}>修理</button></div>`;
-      b += `<div class="row"><div><strong>${S.best < 20 ? `可以建造 ${S.best + 1} 级及以下的庇护所` : '所有等级都可以建造'}</strong><p>蓝宝箱有 25% 的概率掉落图纸。同款图纸品质不会低于已获得的最高品质。换了庇护所，衣架、武器台和随身工作台做的东西都跟着换。</p></div><button class="alt" data-a="tab" data-t="prints">看图纸</button></div>`;
+      b += `<div class="row"><div><strong>${S.best < 20 ? `可以建造 ${S.best + 1} 级及以下的庇护所` : '所有等级都可以建造'}</strong><p>蓝箱和红箱各有 25% 概率掉落图纸，彩色宝箱必出传说图纸。同款图纸品质不会低于已获得的最高品质。换了庇护所，衣架、武器台和随身工作台做的东西都跟着换。</p></div><button class="alt" data-a="tab" data-t="prints">看图纸</button></div>`;
       b += `<div class="row"><div><strong>休息</strong><p>${isRaidDay(G.day) && G.raidDone !== G.day ? '今晚睡不着，只能歇到天黑。' : '睡到明天早上，恢复全部生命。'}</p></div><button data-a="sleep" ${dis(!G.raid)}>休息</button></div>`;
     } else if (this.tab === 'prints') {
       const m = new Map(); d.prints.forEach((x, i) => { const k = x.id + x.q + !!x.built; m.has(k) ? m.get(k).n++ : m.set(k, { ...x, i, n: 1 }); });
@@ -133,7 +133,7 @@ const UI = {
   },
   v_map() { return `<header><h2>走过的地方</h2><button class="x" data-a="close" aria-label="关闭">×</button></header><canvas id="bigmap" width="720" height="460"></canvas><p class="tip">${G.shelter.here ? '在主岛时，点一座去过的岛可以乘气球前往。' : '按 H 可以回家。在主岛打开地图，能乘气球前往去过的岛。'}</p>`; },
   v_pause() {
-    const K = [['WASD / 方向键', '移动'], ['鼠标左键 / J', '攻击；身边没有怪物时用工具采集'], ['空格', '跳跃、跨越一格空隙或使用跳台'], ['鼠标右键', '点击翻滚，拖动旋转视角'], ['E', '互动，进出建筑'], ['C', '随身工作台：做工具和食物'], ['Q / R', '吃随身带的两种食物'], ['T', '点燃或收起火把'], ['G', '用锄头在主岛翻地，再按 E 播种、收割'], ['H', '回家（原地等待 3 秒）'], ['F', '全屏'], ['Z / X', '把视角转 90 度'], ['滚轮', '缩放视角'], ['屋内移动鼠标', '转头，左键使用家具；屋里有怪物时左键攻击']];
+    const K = [['WASD / 方向键', '移动'], ['鼠标左键 / J', '攻击；身边没有怪物时用工具采集'], ['空格', '跳跃、跨越一格空隙或使用跳台'], ['鼠标右键', '点击翻滚，拖动旋转视角'], ['E', '互动，进出建筑'], ['C', '随身工作台：做工具和食物'], ['Q / R', '吃随身带的两种食物'], ['T', '点燃或收起火把'], ['G', '用锄头在主岛翻地，再按 E 播种、收割'], ['H', '回家（原地等待 3 秒）'], ['V', '消耗回城卷轴立即回家'], ['F', '全屏'], ['Z / X', '把视角转 90 度'], ['滚轮', '缩放视角'], ['屋内移动鼠标', '转头，左键使用家具；屋里有怪物时左键攻击']];
     return `<header><h2>暂停</h2><button class="x" data-a="close" aria-label="关闭">×</button></header><dl>${K.map(k => `<dt>${k[0]}</dt><dd>${k[1]}</dd>`).join('')}</dl><div class="end"><button data-a="close">继续</button><button class="alt" data-a="full">${document.fullscreenElement ? '退出全屏' : '全屏'}</button><button class="alt" data-a="music">音乐：${Music.on ? '开' : '关'}</button><button class="alt" data-a="sound">声音：${Sound.on ? '开' : '关'}</button><button class="alt" data-a="gfx">倒影：${Gfx.reflect ? '开' : '关'}</button><button class="alt" data-a="title">保存并回标题</button></div>`;
   },
   death(raid, lost) { setTimeout(() => { this.cur = 'death'; this.dm = { raid, lost }; $('#modal').hidden = false; this.render(); }, 1100); },

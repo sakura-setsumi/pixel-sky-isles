@@ -1,7 +1,7 @@
 'use strict';
 /* 数值与内容表：想调平衡、加内容，改这一个文件就行 */
 const CFG = {
-  daySeconds: 60,       // 一个游戏日的现实秒数
+  daySeconds: 120,       // 一个游戏日的现实秒数
   safeDays: 20,         // 前 20 天安全
   raidEvery: 7,         // 之后每 7 天一次围攻（第 21、28、35…天夜里）
   duskAt: .72,          // 一天中何时入夜
@@ -13,6 +13,7 @@ const isRaidDay = d => d > CFG.safeDays && (d - CFG.safeDays - 1) % CFG.raidEver
 const nextRaidDay = d => { while (!isRaidDay(d)) d++; return d; };
 
 const RES = {
+  scroll: '回城卷轴',
   wood: '木材', stone: '石料', food: '麦穗', wool: '羊毛', meal: '鲜肉', egg: '鸡蛋', milk: '牛奶', truffle: '松露',
   sand: '沙金', spore: '荧光孢子', ice: '寒冰晶', ember: '熔火核', crystal: '星辉水晶', shard: '魔法水晶'
 };
@@ -69,7 +70,7 @@ const FOES = {
 
 /* 品质：影响攻击力、耐久和被动效果 */
 const QUALITY = [
-  { name: '普通', col: '#7d8799', mult: 1 }, { name: '优良', col: '#3fa85a', mult: 1.3 }, { name: '稀有', col: '#2f7de0', mult: 1.7 },
+  { name: '普通', col: '#7d8799', mult: 1 }, { name: '精良', col: '#3fa85a', mult: 1.3 }, { name: '稀有', col: '#2f7de0', mult: 1.7 },
   { name: '史诗', col: '#9a4fe0', mult: 2.2 }, { name: '传说', col: '#e58a00', mult: 3 }
 ];
 /* 庇护所外形与被动效果（具体的 60 种庇护所在 catalog.js）：fx 为效果键，val(等级,品质倍率) 为数值，text 为说明 */

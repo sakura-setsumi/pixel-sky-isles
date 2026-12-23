@@ -127,7 +127,15 @@ World.prototype.populate = function (ch, r, L) {
   ch.vents = []; for (let i = 0; i < (E.vents || 0); i++) { const t = spot(0); if (t) ch.vents.push(ch.addProp(t, 'vent', { rot: r() * 6 })); }
   const one = (k, o, R = 0) => { const t = spot(R); return t && ch.addProp(t, k, { solid: true, ...o }); };
   if (r() < .5) one('spring', { r: .6, poi: 'spring' }); if (r() < .4) one('shrine', { r: .42, poi: 'shrine' });
-  one('chest', { r: .4, chest: 'wood', cid: 'wood' }); one('chest', { r: .4, chest: 'wood', cid: 'wood2' }); ch.gold = one('goldchest', { r: .45, chest: 'gold' }, 1) || one('goldchest', { r: .45, chest: 'gold' });
+  one('chest', { r: .4, chest: 'wood', cid: 'wood' }); one('chest', { r: .4, chest: 'wood', cid: 'wood2' }); const boss = ch.biome === 'ruins', blue = hash(ch.i, ch.j, this.seed, 315) < .6;
+  const kind = boss ? 'rainbow' : blue ? 'gold' : 'wood';
+  const place = R => one(boss ? 'rainbowchest' : blue ? 'goldchest' : 'chest', { r:.45, chest:kind, cid:boss ? 'rainbow' : 'gold' }, R);
+  let prize = place(1) || place(0);
+  if (boss && !prize) {
+    const t = T.find(t => !t.liq && !t.props.length && !t.cell.isle && !t.cell.use);
+    if (t) prize = ch.addProp(t, 'rainbowchest', {solid:true,r:.45,chest:'rainbow',cid:'rainbow'});
+  }
+  if (boss || blue) ch.gold = prize;
   const isles = {}; T.forEach(t => { const c = C(t); if (c.isle && !c.hop && !c.use) (isles[c.isle] = isles[c.isle] || []).push(t); }); for (const k in isles) { const t = r.pick(isles[k]), q = r(); if (q < .45) ch.addProp(t, 'chest', { solid: true, r: .4, chest: 'wood', cid: 'isle' + k }); else if (q < .7) ch.addProp(t, 'shrine', { solid: true, r: .42, poi: 'shrine' }); else ch.addProp(t, 'spring', { solid: true, r: .6, poi: 'spring' }); }
   const wet = T.filter(t => (t.liq === 'water' || t.liq === 'spa') && !t.deep && L.near(C(t)).some(n => !n.liq)); if (wet.length) ch.addProp(r.pick(wet), 'fishspot', { poi: 'fish' });
   for (const t of T) {
