@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>像素空岛</title>
+<meta name="claude:search" content="俯视角 3D 方块空岛探索生存游戏。玩家从脚下 3×3 的方块出发，边走边展开浮空岛地图，岛上有岩浆河、瀑布、雪峰、沼泽和地洞，自己摸索敌人的攻击方式与弱点，开宝箱收集庇护所图纸，建造 1 到 20 级共 60 种各有风格的庇护所，从漏风木屋到带庭院、地下室和塔楼的城堡，都能走进去逛，每种自带一种攻击方式，养动物，抵御每七天一次的怪物围攻。玩具积木般的画面，类似体素沙盒与动作冒险的结合。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="sky"></div><div id="nightsky"></div>
+<canvas id="gl"></canvas>
+<div id="floats"></div>
+<div id="hurt"></div>
+
+<section id="title">
+  <h1>像素空岛</h1>
+  <p>世界藏在云里。走一步，它才长出一步。</p>
+  <div class="menu">
+    <button id="btnStart" class="big">创建世界</button>
+    <button id="btnContinue" class="big alt" hidden>继续旅程</button>
+    <button id="btnFull" class="alt" data-full><span>全屏</span></button>
+  </div>
+  <div id="confirmNew" hidden>
+    <span>选择主角，进入世界后不能更换</span>
+    <div id="pick"><button data-k="m"><img alt=""><b>男主角</b><small>结实，翻滚冲得远</small></button><button data-k="f"><img alt=""><b>女主角</b><small>轻盈，能连跃两次</small></button></div>
+    <span id="newWarn">创建新世界会覆盖现有存档。</span>
+    <button id="btnNewYes" class="big">开始游戏</button><button id="btnNewNo" class="alt">返回</button>
+  </div>
+  <small>WASD 移动，鼠标瞄准并攻击，空格翻滚和跳跃，E 互动和进出建筑，C 随身工作台</small>
+</section>
+<p id="loading">正在搭积木……</p>
+
+<div id="hud" hidden>
+  <div id="vitals">
+    <div class="bar hp"><i></i><b></b></div>
+    <div id="weapon"></div>
+    <div id="buffs"></div>
+    <div id="track" hidden></div>
+    <div id="res"></div>
+  </div>
+  <div id="clock"><strong id="dayText"></strong><div id="dayBar"><i></i></div><span id="raidText"></span></div>
+  <div id="corner">
+    <canvas id="mini" width="156" height="156"></canvas>
+    <div class="btns"><button data-open="craft">工作台<kbd>C</kbd></button><button data-open="shelter">庇护所<kbd>B</kbd></button><button data-open="notes">手记<kbd>N</kbd></button><button data-open="map">地图<kbd>M</kbd></button><button data-full><span>全屏</span><kbd>F</kbd></button><button data-open="pause">菜单<kbd>Esc</kbd></button></div>
+  </div>
+  <div id="boss" hidden><span></span><div class="bar"><i></i></div></div>
+  <div id="prompt" hidden></div>
+  <div id="belt"><button data-k="axe"><img alt=""><i></i></button><button data-k="pick"><img alt=""><i></i></button><button data-k="hoe"><img alt=""><i></i><kbd>G</kbd></button><button data-k="torch"><img alt=""><i></i><kbd>T</kbd></button></div>
+  <div id="foods"><button class="food" data-i="0"><img alt=""><b></b><small></small><kbd>Q</kbd></button><button class="food" data-i="1"><img alt=""><b></b><small></small><kbd>R</kbd></button></div>
+  <div id="cross"></div>
+  <div id="got"></div>
+  <div id="toasts"></div>
+  <div id="where"></div>
+  <div id="banner"></div>
+</div>
+<div id="fade"></div>
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <button id="tAtk">攻击</button><button id="tDodge">翻滚</button><button id="tUse">互动</button>
+</div>
+<div id="modal" hidden><div id="panel"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"><\/script>')</script>
+<script>window.THREE||(document.getElementById('loading').textContent='3D 组件没有加载成功，请检查网络后刷新页面。')</script>
+<script src="js/core.js"></script>
+<script src="js/music.js"></script>
+<script src="js/models.js"></script>
+<script src="js/data.js"></script>
+<script src="js/homes.js"></script>
+<script src="js/catalog.js"></script>
+<script src="js/nature.js"></script>
+<script src="js/world.js"></script>
+<script src="js/terrain.js"></script>
+<script src="js/furniture.js"></script>
+<script src="js/furniture2.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/looks.js"></script>
+<script src="js/heroine.js"></script>
+<script src="js/gear.js"></script>
+<script src="js/lights.js"></script>
+<script src="js/house.js"></script>
+<script src="js/shelter.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/attacks.js"></script>
+<script src="js/interior.js"></script>
+<script src="js/build.js"></script>
+<script src="js/enemies.js"></script>
+<script src="js/gates.js"></script>
+<script src="js/cave.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
