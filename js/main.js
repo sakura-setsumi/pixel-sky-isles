@@ -119,20 +119,26 @@ document.addEventListener('pointerlockchange', () => { if (!Look.locked && Look.
 
 /* ---- 全屏 ---- */
 function fullscreen() {
-  const d = document, el = d.documentElement, no = () => { toast('这个窗口不允许全屏，用浏览器单独打开就可以'); const b = $('#btnFull'); b.textContent = '这里不能全屏'; };
+  const d = document, el = d.documentElement, no = () => { toast('这个窗口不允许全屏，用浏览器单独打开就可以'); const b = $('#btnFull'); if (b) b.title = '这里不能全屏'; };
   if (d.fullscreenElement) { d.exitFullscreen(); return; } try { const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : no(); if (p && p.then) { let done = false; p.then(() => done = true, () => { done = true; no(); }); setTimeout(() => { if (!done) no(); }, 1500); } } catch (e) { no(); }
 }
-document.addEventListener('fullscreenchange', () => { const on = !!document.fullscreenElement; document.querySelectorAll('[data-full] span').forEach(e => e.textContent = on ? '退出全屏' : '全屏'); resize(); });
+document.addEventListener('fullscreenchange', () => {
+  const on = !!document.fullscreenElement, b = $('#btnFull');
+  if (b) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? '退出全屏' : '全屏'); b.title = on ? '退出全屏 (Ctrl+F)' : '全屏 (Ctrl+F)'; }
+  document.querySelectorAll('[data-full] span').forEach(e => e.textContent = on ? '退出全屏' : '全屏');
+  resize();
+});
 document.querySelectorAll('[data-full]').forEach(b => b.onclick = () => { fullscreen(); b.blur(); });
 
 /* ---- 输入 ---- */
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _p = new THREE.Vector2();
 const typing = e => /TEXTAREA|INPUT/.test(e.target.tagName);
 addEventListener('keydown', e => {
+  if (e.code === 'KeyF' && e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) { e.preventDefault(); if (!e.repeat) fullscreen(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'Escape') { if (!G.playing) return; if (UI.cur && UI.cur !== 'death') UI.close(); else UI.open('pause'); return; } if (typing(e) || !G.playing) return;
   const panel = { KeyB: 'shelter', KeyC: 'craft', KeyN: 'notes', KeyM: 'map' }[e.code]; if (panel && UI.cur !== 'death') { if (!e.repeat) UI.open(panel); e.preventDefault(); return; } if (G.paused) return;
   if (/^(Space|Arrow|Digit)/.test(e.code)) e.preventDefault(); if (e.repeat) return; Input.keys[e.code] = true; if (Reveal.cur) { if (/Space|KeyE|Enter/.test(e.code)) Reveal.skip(); return; } if (!G.inside && !(G.hold > 0)) { if (e.code === 'KeyZ') Cam.goal -= Math.PI / 2; if (e.code === 'KeyX') Cam.goal += Math.PI / 2; }
-  if (e.code === 'Space') G.player.jump(); if (e.code === 'KeyE') UI.target && UI.target.run(); if (e.code === 'KeyQ') Gear.eat(0); if (e.code === 'KeyR') Gear.eat(1); if (e.code === 'KeyT') Gear.torch(); if (e.code === 'KeyG') Farm.till(); if (e.code === 'KeyH') goHome(); if (e.code === 'KeyV') useScroll(); if (e.code === 'KeyF') fullscreen();
+  if (e.code === 'Space') G.player.jump(); if (e.code === 'KeyE') UI.target && UI.target.run(); if (e.code === 'KeyQ') Gear.eat(0); if (e.code === 'KeyR') Gear.eat(1); if (e.code === 'KeyT') Gear.torch(); if (e.code === 'KeyG') Farm.till(); if (e.code === 'KeyH') goHome(); if (e.code === 'KeyV') useScroll();
 });
 addEventListener('keyup', e => { delete Input.keys[e.code]; }); addEventListener('blur', () => { Input.keys = {}; Input.down = false; });
 const cv = $('#gl'); let drag = null, orbit = null;
