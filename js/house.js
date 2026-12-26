@@ -162,6 +162,38 @@ function windowAt(B, s, glow) { // 窗：板上开洞，外面的天光透进来
 function doorAt(B, s, leaf) {
   B.add(part(plate(DOOR[s.door] || 'rect', FH, .4, 0, s.door === 'round' || s.door === 'moon' || s.door === 'barrel' || s.door === 'hatch' ? 2.16 : 2.3), s.fr, 0, 0, 0)); if (s.door === 'xdoor') { B.q(-.5, .5, 2.4, 2.55, -.1, .1, s.tr); } B.add(chip(.08, s.tr, 0, 2.55, .09, { sz: .5, glow: .5 })); B.add(chip(.08, s.tr, 0, 2.55, -.09, { sz: .5, glow: .5 }));
 }
+/* 门扇几何体：原点在合页轴 (x=0)，side=1 向 +X 展开，side=-1 向 -X 展开 */
+function doorLeafGeo(s, w = .78, h = null, side = 1, wide = false) {
+  const k = DOOR[s.door] || 'rect', roundTop = k === 'round' || s.door === 'moon' || s.door === 'barrel' || s.door === 'hatch';
+  const hh = h ?? (wide ? 2.46 : roundTop ? 2.16 : 2.3), hw = w / 2, B = new Bag(1800);
+  B.at(side * hw, 0, 0);
+  if (wide || k === 'rect' || k === 'slit') {
+    B.q(-hw, hw, 0, hh, -.035, .035, s.wd);
+  } else {
+    const sh0 = new THREE.Shape(), pts = new THREE.Path();
+    CUTS[k](pts, hw, hh);
+    const arr = pts.getPoints(10);
+    sh0.setFromPoints(arr); sh0.closePath();
+    const g = new THREE.ExtrudeGeometry(sh0, { depth: .07, bevelEnabled: false }).translate(0, 0, -.035);
+    B.add(part(g.index ? g.toNonIndexed() : g, s.wd, 0, 0, 0));
+    g.dispose();
+  }
+  // 双面装饰门板、门边与合页
+  const iw = Math.max(.08, hw - .1), topY = roundTop ? hh * .74 : k === 'gothic' || k === 'arch' || k === 'keyhole' ? hh * .82 : hh - .14;
+  for (const z of [-.042, .042]) {
+    const z0 = Math.min(z, 0), z1 = Math.max(z, 0);
+    B.q(-iw, iw, .12, Math.min(.92, topY * .46), z0, z1, s.wl);
+    B.q(-iw, iw, Math.min(1.06, topY * .52), topY, z0, z1, s.wl);
+  }
+  // 合页铁片
+  const hx = -side * (hw - .08);
+  for (const hy of [.36, Math.min(hh - .42, 1.72)]) B.q(hx - .08, hx + .08, hy - .04, hy + .04, -.05, .05, s.tr);
+  // 双面门把手（靠锁舌侧）
+  const kx = side * (hw - .12), ky = Math.min(1.02, hh * .48);
+  B.q(kx - .025, kx + .025, ky - .025, ky + .025, -.1, .1, s.tr);
+  for (const z of [-.105, .105]) B.add(ball(.052, s.tr, kx, ky, z));
+  return B.geo();
+}
 /* ================= 灯：挂在天花板下，y=0 为天花板 ================= */
 const hangr = (l, c) => box(.03, l, .03, c, 0, -l / 2, 0), LAMPS = {
   lantern: s => [hangr(.4, s.wd), box(.26, .34, .26, '#ffe2a0', 0, -.6, 0, { glow: 1.4 }), box(.32, .05, .32, s.wd, 0, -.41, 0), box(.32, .05, .32, s.wd, 0, -.79, 0)], star: s => [hangr(.5, s.tr), gem(.2, '#fff1a8', 0, -.7, 0, { glow: 1.8 }), gem(.08, s.ac[0], .26, -.5, 0, { glow: 1.4 }), gem(.08, s.ac[1], -.24, -.6, .1, { glow: 1.4 })], antler: s => [hangr(.4, s.wd), torus(.4, .05, '#d8c39a', 0, -.5, 0, { rx: 1.57 }), ...ring(6, (i, q) => [cyl(.03, .05, .3, '#efe3cb', Math.cos(q) * .46, -.42, Math.sin(q) * .46, { rz: -Math.cos(q) * .6, rx: Math.sin(q) * .6, seg: 5 }), ball(.06, '#ffc45a', Math.cos(q) * .38, -.38, Math.sin(q) * .38, { glow: 1.8 })])],

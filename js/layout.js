@@ -71,7 +71,7 @@ function planHouse(H, lv, seed = 0) {
     for (const c of A.cells) if (c.type === 'floor') for (const d of DK) { const n = get(c.f, c.x + DIR[d][0], c.z + DIR[d][1]); if (n && n.room === B && n.type === 'floor' && c.e[d] === 'wall') E.push({ c, n, d }); }
     if (!E.length) continue; const m = E.reduce((s, e) => [s[0] + e.c.x / E.length, s[1] + e.c.z / E.length], [0, 0]), open = e => DK.filter(d => e.c.e[d] === 'open').length + DK.filter(d => e.n.e[d] === 'open').length;
     const v = e => Math.hypot(e.c.x - m[0], e.c.z - m[1]) + (open(e) < 4 ? 1.5 : 0); E.sort((a, b) => v(a) - v(b)); const e = E[0], big = Math.min(A.w * A.d, B.w * B.d) > 34 && (A.tall || B.tall || A.sky || B.sky), mate = big && E.find(q => q.d === e.d && Math.abs(q.c.x - e.c.x) + Math.abs(q.c.z - e.c.z) === 1);
-    for (const q of mate ? [e, mate] : [e]) { q.c.e[q.d] = q.n.e[OPP[q.d]] = mate ? 'wide' : 'door'; q.c.keep = q.n.keep = true; } doors.push({ A, B, c: e.c, d: e.d });
+    for (const q of mate ? [e, mate] : [e]) { q.c.e[q.d] = q.n.e[OPP[q.d]] = mate ? 'wide' : 'door'; q.c.keep = q.n.keep = true; } doors.push({ A, B, c: e.c, d: e.d, wide: !!mate, mate: mate ? mate.c : null });
   }
   // 通往室外的门
   const first = rooms.find(R => !R.f), exits = [], front = first.cells.filter(c => c.type === 'floor' && c.e.s === 'ext').sort((a, b) => Math.abs(a.x - first.cx) - Math.abs(b.x - first.cx) || b.z - a.z)[0]; if (!front) throw new Error(H.name + ' 没有正门');
@@ -106,7 +106,19 @@ function planHouse(H, lv, seed = 0) {
     const cap = area > 60 ? 4 : 2; for (let k = 0; k < 7 * cap && pool.length && have < goal; k++) { const n = pool[(k + R.i) % pool.length]; if ((cnt[n] || 0) >= cap) continue; if (place(R, n)) { cnt[n] = (cnt[n] || 0) + 1; const F = FURN[n]; have += F.s === 'hang' ? 0 : (F.w || 1) * (F.d || 1); } }
     if (!R.sky && R.f >= 0 && lv > 4) place(R, r() < .5 ? 'painting' : 'sconce');
   }
-  return { H, lv, t: tierOf(lv), rooms, stairs, cells, items, missing, err, exits, doors, get, floors: [...new Set(rooms.map(R => R.f))].sort((a, b) => a - b) };
+  // 根据房子内部构造（房间面积、房间数、楼层数、陈设密度）动态计算室内空间尺度
+  const inRooms = rooms.filter(R => !R.sky);
+  const floorCells = inRooms.reduce((a, R) => a + R.cells.filter(c => c.type === 'floor').length, 0);
+  const usedCells = inRooms.reduce((a, R) => a + R.cells.filter(c => c.item).length, 0);
+  const density = floorCells ? usedCells / floorCells : 0;
+  const maxArea = inRooms.reduce((a, R) => Math.max(a, R.w * R.d), 0);
+  const floors = [...new Set(rooms.map(R => R.f))].sort((a, b) => a - b);
+  const bySize = clamp((Math.sqrt(maxArea) - 4.5) * .055, 0, .28);
+  const byStruct = clamp((rooms.length - 1) * .018 + (floors.length - 1) * .045, 0, .16);
+  const byCrowding = clamp((density - .28) * .35, 0, .12);
+  const scale = +(1 + clamp(bySize + byStruct + byCrowding, 0, .48)).toFixed(3);
+  const sy = +(1 + (scale - 1) * .55).toFixed(3);
+  return { H, lv, t: tierOf(lv), rooms, stairs, cells, items, missing, err, exits, doors, get, floors, scale, sy };
 }
 
 /* 某一格地面的高度（楼梯随位置变化） */

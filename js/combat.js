@@ -92,7 +92,7 @@ class Player {
   constructor(d = {}) {
     this.h = makeHero(G.wear); G.scene.add(this.h.root); this.x = d.x ?? 0; this.z = d.z ?? 4; this.r = .24; this.a = 0; this.vx = this.vz = 0;
     const t = G.world.tileAt(this.x, this.z); this.y = t ? t.y : 0; this.hp = d.hp ?? 1e9; this.equip(); this.hp = Math.min(this.hp, this.maxHp);
-    this.cds = {}; this.inv = 0; this.roll = 0; this.swing = 0; this.combo = 0; this.walk = 0; this.vy = 0; this.combat = 0; this.swim = 0; this.immersion = 0;
+    this.cds = {}; this.inv = 0; this.roll = 0; this.swing = 0; this.combo = 0; this.walk = 0; this.vy = 0; this.onFloor = true; this.combat = 0; this.swim = 0; this.immersion = 0;
   }
   get maxHp() { return 100 + (G.shelter.lv - 1) * 7 + (buff('tough') ? 40 : 0); }
   /* 攻击力看手里这件武器出自几级的房子，再加上庇护所的品质和同路线的被动 */
@@ -100,8 +100,8 @@ class Player {
   equip() { const e = armed(), h = this.h; if (h.wpn) { h.handR.remove(h.wpn); h.wpn.geometry.dispose(); } h.wpn = meshOf(wpnGeo(G.wear.wpn), h.mat); h.wpn.position.set(0, -.13, .05); h.wpn.rotation.x = /gun|cannon|crossbow|saw|book|orb/.test(e.wk) ? .45 : e.wk === 'bow' ? .3 : /staff|wand/.test(e.wk) ? .65 : 1.4; if (e.wk === 'bow') h.wpn.rotation.y = -Math.PI / 2; if (h.girl) h.wpn.scale.setScalar(.86); h.handR.add(h.wpn); this.cd = 0; this.rush = 0; }
   move(dx, dz) {
     const W = G.world, stuck = !W.free(this.x, this.z, this.y, this.r); let hit = false;
-    const go = (nx, nz) => { if (stuck ? !!W.tileAt(nx, nz) : W.free(nx, nz, this.gy ?? this.y, this.r)) { this.x = nx; this.z = nz; } else hit = true; };
-    if (dx) go(this.x + dx, this.z); if (dz) go(this.x, this.z + dz); return hit;
+    const go = (nx, nz, axis) => { if (stuck ? !!W.tileAt(nx, nz) : W.free(nx, nz, this.gy ?? this.y, this.r)) { this.x = nx; this.z = nz; } else { hit = true; if (G.inside) this[axis] = 0; } };
+    if (dx) go(this.x + dx, this.z, 'vx'); if (dz) go(this.x, this.z + dz, 'vz'); return hit;
   }
   update(dt, time) {
     const W = G.world, S = G.shelter, I = Input, h = this.h;
@@ -137,7 +137,18 @@ class Player {
       else if (moving) this.a += angDiff(this.a, Math.atan2(this.vx, this.vz)) * Math.min(1, dt * 13);
     }
     const t = W.tileAt(this.x, this.z); if (t) this.gy = t.y;
-    this.vy -= 16 * dt; this.y += this.vy * dt; if (G.inside && this.vy < 0 && this.y - this.gy < .4) { this.y = damp(this.y, this.gy, 18, dt); this.vy = -1; } if (this.y <= this.gy) { this.y = damp(this.y, this.gy, 26, dt); if (this.y > this.gy - .02) this.y = Math.max(this.y, this.gy); this.vy = Math.max(0, this.vy); }
+    if (G.inside && this.vy <= 0 && (this.y <= this.gy + .04 || this.onFloor && this.y - this.gy < .4)) {
+      this.onFloor = true;
+      this.y = Math.abs(this.y - this.gy) < .004 ? this.gy : damp(this.y, this.gy, 22, dt);
+      this.vy = 0;
+    } else {
+      this.onFloor = false;
+      this.vy -= 16 * dt; this.y += this.vy * dt;
+      if (this.y <= this.gy) {
+        if (G.inside) { this.y = this.gy; this.vy = 0; this.onFloor = true; }
+        else { this.y = damp(this.y, this.gy, 26, dt); if (this.y > this.gy - .02) this.y = Math.max(this.y, this.gy); this.vy = Math.max(0, this.vy); }
+      }
+    }
     // 展开脚下
     const cx = Math.round(this.x), cz = Math.round(this.z);
     if (cx !== this.cx || cz !== this.cz) { this.cx = cx; this.cz = cz; if (G.inside) { if (t && t.cell && t.cell.out) Room.leave(false, t.cell.gate); } else if (W.reveal(cx, cz, this.vision + (t && t.ch.edge ? 1 : 0))) Sound.play('reveal'); if (!G.inside && !G.space) arrive(); }
@@ -178,7 +189,7 @@ class Player {
     if (!G.inside && t) for (const p of t.props) if (p.pad && Math.hypot(this.x - t.x, this.z - t.z) < .72) { const to = p.pad, d = Math.hypot(to.x - t.x, to.z - t.z); this.fly = { x0: this.x, z0: this.z, y0: this.y, x1: to.x, z1: to.z, y1: to.y, t: 0, dur: .7 + d * .05, to }; this.a = Math.atan2(to.x - t.x, to.z - t.z); this.inv = 2; Sound.play('jump'); return; }
     const a = Math.hypot(this.vx, this.vz) > .5 ? Math.atan2(this.vx, this.vz) : this.a;
     if (!G.inside && leapGap(this, a)) return;
-    this.vy = 5;
+    this.vy = 5; this.onFloor = false;
     Sound.play('jump');
   }
   dodge() {

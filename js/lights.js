@@ -10,13 +10,13 @@ const Lights = {
   init(sc) { for (let i = 0; i < this.N; i++) { const l = new THREE.PointLight('#ffffff', 0, 7, 1.5); l.position.set(0, -50, 0); sc.add(l); this.pool.push({ l, s: null, k: 0 }); } },
   /* 屋内：吊灯和会亮的家具，每座房子只算一次 */
   room(R) {
-    if (R.lit) return R.lit; const id = LOOKS[R.H.id] ? R.H.id : null, warm = (MOOD[R.H.mood] || MOOD.plain)[5], cool = id ? mixc(pal(id).m, '#ffffff', .5) : warm, L = [];
-    for (const r of R.rooms) { if (r.sky) continue; const n = Math.max(1, Math.round(r.w * r.d / 34)), al = r.w >= r.d; for (let i = 0; i < n; i++) { const u = (i + .5) / n - .5; L.push({ x: ROOM_X + r.cx + (al ? u * r.w : 0), z: r.cz + (al ? 0 : u * r.d), y: r.f * FH + 2.45 + (r.tall ? 1.4 : 0), f: r.f, c: warm, v: r.tall ? 11 : 6, d: r.tall ? 9 : 6 }); } }
-    for (const it of R.items) { const fire = FIRELIT.test(it.name); if (fire || GLOWLIT.test(it.name)) L.push({ x: ROOM_X + it.x, z: it.z, y: it.y + (it.hang ? 1.7 : 1), f: it.f, c: fire ? '#ff9a4a' : cool, v: fire ? 6 : 4.5, d: 5, fire }); }
+    if (R.lit) return R.lit; const s = R.scale || 1, sy = R.sy || 1, id = LOOKS[R.H.id] ? R.H.id : null, warm = (MOOD[R.H.mood] || MOOD.plain)[5], cool = id ? mixc(pal(id).m, '#ffffff', .5) : warm, L = [];
+    for (const r of R.rooms) { if (r.sky) continue; const n = Math.max(1, Math.round(r.w * r.d / 34)), al = r.w >= r.d; for (let i = 0; i < n; i++) { const u = (i + .5) / n - .5; L.push({ x: ROOM_X + (r.cx + (al ? u * r.w : 0)) * s, z: (r.cz + (al ? 0 : u * r.d)) * s, y: (r.f * FH + 2.45 + (r.tall ? 1.4 : 0)) * sy, f: r.f, c: warm, v: r.tall ? 11 : 6, d: (r.tall ? 9 : 6) * s }); } }
+    for (const it of R.items) { const fire = FIRELIT.test(it.name); if (fire || GLOWLIT.test(it.name)) L.push({ x: ROOM_X + it.x * s, z: it.z * s, y: (it.y + (it.hang ? 1.7 : 1)) * sy, f: it.f, c: fire ? '#ff9a4a' : cool, v: fire ? 6 : 4.5, d: 5 * s, fire }); }
     return R.lit = L;
   },
   find(P) {
-    if (G.inside) { const R = Room.cur, f = Math.round(P.y / FH); return this.room(R).filter(s => s.f === f || s.y < P.y && s.f === f - 1); }
+    if (G.inside) { const R = Room.cur, f = Math.round(P.y / (FH * (R.sy || 1))); return this.room(R).filter(s => s.f === f || s.y < P.y && s.f === f - 1); }
     const L = [], S = G.shelter, W = G.world, cx = Math.round(P.x), cz = Math.round(P.z), q = 11;
     if (!G.space && S.seen && !S.swap && Math.hypot(P.x, P.z) < 26) { const c = mixc(torchCol(S.d.id), '#ffffff', .3); for (const d of S.doors) L.push({ x: d.x + DIR[d.dir][0] * .55, y: 1, z: d.z + DIR[d.dir][1] * .55, c, v: 6.5, d: 7, own: 1, fire: 1 }); for (const p of S.posts) L.push({ x: p[0], y: p[2] + 1.35, z: p[1], c, v: 7, d: 7, own: 1, fire: 1 }); }
     for (let a = -q; a <= q; a++) for (let b = -q; b <= q; b++) {
