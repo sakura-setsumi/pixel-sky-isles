@@ -149,7 +149,7 @@ cv.addEventListener('pointerdown', e => {
   if (G.inside && e.button === 0 && Look.locked && UI.target?.lockedChest) { UI.target.run(); return; }
   if (G.inside) { drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; Look.moved = 0; const hit = e.button === 0 && e.pointerType !== 'touch' && Room.fight(); if (hit) Input.down = Input.tap = true; if (Look.locked) { if (!hit && e.button === 0 && UI.target) UI.target.run(); } else if (e.pointerType !== 'touch') Look.lock(); return; }
   if (e.pointerType === 'touch') return;
-  Input.mx = e.clientX; Input.my = e.clientY;
+  Input.mx = e.clientX; Input.my = e.clientY; Input.mouse = true;
   if (e.button === 2) {
     cv.setPointerCapture(e.pointerId);
     orbit = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw: Cam.goal, moved: false };
@@ -171,7 +171,7 @@ addEventListener('pointermove', e => {
     if (orbit.moved) Cam.goal = orbit.yaw - dx * .007;
   }
   if (G.inside) { if (Look.locked) Look.turn(e.movementX, e.movementY); else if (drag && drag.id === e.pointerId) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; Look.turn(-dx, -dy, .005); drag.x = e.clientX; drag.y = e.clientY; } return; }
-  if (e.pointerType === 'touch') return; Input.mx = e.clientX; Input.my = e.clientY;
+  if (e.pointerType === 'touch') return; Input.mx = e.clientX; Input.my = e.clientY; Input.mouse = true;
 });
 addEventListener('pointerup', e => {
   drag = null;

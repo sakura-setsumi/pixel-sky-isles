@@ -1,7 +1,7 @@
 'use strict';
 /* 全局状态、玩家、投射物、范围效果、掉落物、粒子 */
 const G = { scene: null, world: null, player: null, shelter: null, enemies: [], shots: [], zones: [], picks: [], wild: [], fx: [], later: [], allies: [], inside: false, space: null, bless: null, hold: 0, inv: {}, notes: {}, day: 1, time: .06, raid: null, raidDone: 0, shake: 0, playing: false, paused: true, clock: 0 };
-const Input = { keys: {}, mx: 0, my: 0, down: false, tap: false, stick: null, aim: { x: 0, z: 1 }, touch: false };
+const Input = { keys: {}, mx: 0, my: 0, mouse: false, down: false, tap: false, stick: null, aim: { x: 0, z: 1 }, touch: false };
 
 /* ---- 粒子 ---- */
 const Bits = {
@@ -129,8 +129,13 @@ class Player {
     if (this.roll > 0) { this.roll -= dt; { const v = h.girl && !this.slide ? 8.6 : 11; this.move(Math.sin(this.ra) * v * dt, Math.cos(this.ra) * v * dt); }; if (this.roll <= 0) this.slide = false; }
     else { const grip = ice ? 1.7 : 14; this.vx = damp(this.vx, wx * spd, grip, dt); this.vz = damp(this.vz, wz * spd, grip, dt); this.move(this.vx * dt, this.vz * dt); }
     const moving = Math.hypot(this.vx, this.vz) > .5;
-    if (this.swing <= 0 && moving) this.a += angDiff(this.a, Math.atan2(this.vx, this.vz)) * Math.min(1, dt * 13);
+    // 朝向：屋内朝视线方向；屋外跟随鼠标所指的地面位置（触屏或鼠标还没动过时朝移动方向）
     if (G.inside) this.a = Look.yaw + Math.PI;
+    else if (this.swing <= 0 && this.roll <= 0 && !wt) {
+      const ax = I.aim.x - this.x, az = I.aim.z - this.z;
+      if (!I.touch && I.mouse && Math.hypot(ax, az) > .05) this.a += angDiff(this.a, Math.atan2(ax, az)) * Math.min(1, dt * 18);
+      else if (moving) this.a += angDiff(this.a, Math.atan2(this.vx, this.vz)) * Math.min(1, dt * 13);
+    }
     const t = W.tileAt(this.x, this.z); if (t) this.gy = t.y;
     this.vy -= 16 * dt; this.y += this.vy * dt; if (G.inside && this.vy < 0 && this.y - this.gy < .4) { this.y = damp(this.y, this.gy, 18, dt); this.vy = -1; } if (this.y <= this.gy) { this.y = damp(this.y, this.gy, 26, dt); if (this.y > this.gy - .02) this.y = Math.max(this.y, this.gy); this.vy = Math.max(0, this.vy); }
     // 展开脚下
