@@ -100,7 +100,9 @@ const wakes = { value: Array.from({length:6}, () => new THREE.Vector4(0,0,-10,0)
 let wakeIndex = 0;
 function wade(P, t, dt) {
   const contact = !G.inside && t && (t.liq === 'water' || t.liq === 'spa') && P.y <= t.y + .1;
-  P.immersion = damp(P.immersion || 0, contact ? .32 : 0, 16, dt);
+  // 游泳：身体伏在水面上，下沉量减小到让水线没过腰腹
+  P.swim = damp(P.swim || 0, contact ? 1 : 0, 9, dt);
+  P.immersion = damp(P.immersion || 0, contact ? .15 : 0, 16, dt);
   if (!contact) { P.inWater = false; return; }
   const speed = Math.hypot(P.vx,P.vz), entry = !P.inWater;
   P.inWater = true;

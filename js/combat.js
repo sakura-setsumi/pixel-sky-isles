@@ -92,7 +92,7 @@ class Player {
   constructor(d = {}) {
     this.h = makeHero(G.wear); G.scene.add(this.h.root); this.x = d.x ?? 0; this.z = d.z ?? 4; this.r = .24; this.a = 0; this.vx = this.vz = 0;
     const t = G.world.tileAt(this.x, this.z); this.y = t ? t.y : 0; this.hp = d.hp ?? 1e9; this.equip(); this.hp = Math.min(this.hp, this.maxHp);
-    this.cds = {}; this.inv = 0; this.roll = 0; this.swing = 0; this.combo = 0; this.walk = 0; this.vy = 0; this.combat = 0;
+    this.cds = {}; this.inv = 0; this.roll = 0; this.swing = 0; this.combo = 0; this.walk = 0; this.vy = 0; this.combat = 0; this.swim = 0; this.immersion = 0;
   }
   get maxHp() { return 100 + (G.shelter.lv - 1) * 7 + (buff('tough') ? 40 : 0); }
   /* 攻击力看手里这件武器出自几级的房子，再加上庇护所的品质和同路线的被动 */
@@ -150,7 +150,16 @@ class Player {
     h.legL.rotation.x = w * .85; h.legR.rotation.x = -w * .85; h.kneeL.rotation.x = Math.max(0, -cw) * 1.15; h.kneeR.rotation.x = Math.max(0, cw) * 1.15; h.armL.rotation.x = lit ? -1.15 + w * .08 : -w * .7; h.armR.rotation.x = w * .4; h.armL.rotation.z = -.06 - br * .015; h.armR.rotation.z = .06 + br * .015; h.handL.rotation.x = lit ? -.35 : -.3 - go * .45; h.handR.rotation.x = -.3 - go * .15; h.body.rotation.set(go * .1, w * .12, 0);
     h.body.position.y = .42 + Math.abs(w) * .04; h.head.position.y = .62 + Math.abs(w) * .05 + (moving ? 0 : Math.sin(time * 2.4) * .012); h.head.rotation.z = w * .04;
     if (sw > 0) { if (this.act === 'chop') { const k = 1 - sw; h.armR.rotation.x = k < .3 ? lerp(-.6, -2.7, k / .3) : lerp(-2.7, -.35, Math.min(1, (k - .3) / .35)); h.armR.rotation.y = -.25; h.body.rotation.x = k < .3 ? -.08 : .22 * sw + .05; } else if (this.act === 'swing') { h.armR.rotation.x = -1.5; h.armR.rotation.y = (this.combo ? 1 : -1) * lerp(-1.3, 1.5, 1 - sw); } else h.armR.rotation.x = -1.5; } else h.armR.rotation.y = 0;
-    h.root.position.set(this.x, this.y, this.z); this.spinT = Math.max(0, (this.spinT || 0) - dt); h.root.rotation.set(this.roll > 0 && !this.slide ? (1 - this.roll / .3) * TAU : this.slide ? .35 : 0, this.a + (this.spinT > 0 ? this.spinT * 26 : 0), 0, 'YXZ'); }
+    // 游泳：趴在水面上交替划臂、打腿，头抬出水面
+    if (this.swim > .01) {
+      const k = this.swim, t = time * (moving ? 8 : 3.4), a1 = Math.sin(t), a2 = -a1, f = Math.sin(t * 2), mx = (o, p, v) => o[p] = lerp(o[p], v, k);
+      mx(h.armL.rotation, 'x', -1.55 - 1.3 * a2); mx(h.armR.rotation, 'x', -1.55 - 1.3 * a1); mx(h.armL.rotation, 'z', -.34 - .14 * a2); mx(h.armR.rotation, 'z', .34 + .14 * a1); mx(h.armR.rotation, 'y', 0);
+      mx(h.handL.rotation, 'x', -.12); mx(h.handR.rotation, 'x', -.12);
+      mx(h.legL.rotation, 'x', .24 * f); mx(h.legR.rotation, 'x', -.24 * f); mx(h.kneeL.rotation, 'x', .14 + .18 * Math.max(0, f)); mx(h.kneeR.rotation, 'x', .14 + .18 * Math.max(0, -f));
+      mx(h.body.rotation, 'x', .06); mx(h.body.rotation, 'y', 0); mx(h.body.rotation, 'z', 0);
+      mx(h.head.rotation, 'x', -.8); mx(h.head.rotation, 'z', 0); mx(h.body.position, 'y', .42); mx(h.head.position, 'y', .64);
+    }
+    h.root.position.set(this.x, this.y, this.z); this.spinT = Math.max(0, (this.spinT || 0) - dt); h.root.rotation.set(this.roll > 0 && !this.slide ? (1 - this.roll / .3) * TAU : this.slide ? .35 : this.swim * 1.2, this.a + (this.spinT > 0 ? this.spinT * 26 : 0), 0, 'YXZ'); }
     wade(this, t, dt);
     h.root.position.y -= this.immersion;
     h.root.visible = !G.inside && !(Cam.zoom > .8) && !(this.inv > 0 && this.hurtT > 0 && Math.sin(time * 40) > .3); this.hurtT -= dt;

@@ -203,6 +203,11 @@ const Girl = {
   run(p) {
     const w = Math.sin(p), c = Math.cos(p); return { torso: [.12, -w * .24, w * .07], head: [-.04, w * .2, -w * .05], x: -w * .012, y: Math.abs(c) * .026, armL: [-w * .55 + .12, 0, -.34], handL: [-1.05, 0, .25], armR: [w * .42 + .05, 0, .3], handR: [-.75, 0, -.2], legL: [w * .7 - .08, 0, .075], legR: [-w * .7 - .08, 0, -.075], kneeL: [Math.max(0, -c) * 1.45 + .1, 0, 0], kneeR: [Math.max(0, c) * 1.45 + .1, 0, 0] };
   },
+  /* 游泳：趴在水面上，左右臂交替划水，双腿轻轻打水，抬头换气 */
+  swim(time, go) {
+    const t = time * (go ? 8 : 3.4), a1 = Math.sin(t), a2 = -a1, f = Math.sin(t * 2), b = Math.sin(time * 2.2) * .012;
+    return { torso: [.08, a1 * .06, 0], head: [-.85, a1 * .08, 0], x: 0, y: .015 + b, armL: [-1.55 - 1.25 * a2, 0, -.34 - .12 * a2], handL: [-.12, 0, 0], armR: [-1.55 - 1.25 * a1, 0, .34 + .12 * a1], handR: [-.12, 0, 0], legL: [.24 * f, 0, .04], legR: [-.24 * f, 0, -.04], kneeL: [.14 + .18 * Math.max(0, f), 0, 0], kneeR: [.14 + .18 * Math.max(0, -f), 0, 0] };
+  },
   update(P, dt, time, moving, wt) {
     const h = P.h, lit = !!h.torch, sw = P.swing, k = 1 - sw, go = moving || wt; let T, r = 16, spin = 0, up = 0; this.it = go || sw > 0 || P.combat > 0 ? 0 : (this.it || 0) + dt;
     if (P.roll > 0 && !P.slide) { // 闪避：展臂跳起，转一圈落地
@@ -211,9 +216,9 @@ const Girl = {
     } else if (P.slide && P.roll > 0) { T = { torso: [.55, 0, 0], head: [-.4, 0, 0], armL: [1.1, 0, -.5], armR: [-1.6, 0, .1], legL: [-.8, 0, 0], kneeL: [.7, 0, 0], legR: [.9, 0, 0], kneeR: [.3, 0, 0] }; r = 30; }
     else if (P.spinT > 0) { T = { torso: [0, 0, 0], armL: [-.2, 0, -1.45], armR: [-.3, 0, 1.45], legL: [0, 0, 0], legR: [-.5, .3, 0], kneeR: [1.3, 0, 0], y: .02 }; r = 24; }
     else {
-      T = go ? this.run(P.walk) : this.stand(this.it); if (go) r = 34;
-      if (lit) { T.armL = [-1.35, .1, -.18]; T.handL = [-.35, 0, 0]; }
-      if (sw > 0) {
+      const swm = P.swim || 0; T = swm > .01 ? this.swim(time, go) : go ? this.run(P.walk) : this.stand(this.it); if (go && swm <= .01) r = 34;
+      if (lit && swm <= .01) { T.armL = [-1.35, .1, -.18]; T.handL = [-.35, 0, 0]; }
+      if (sw > 0 && swm <= .01) {
         r = 42; if (P.act === 'chop') { const a = k < .32 ? lerp(-.8, -2.75, k / .32) : lerp(-2.75, -.55, Math.min(1, (k - .32) / .33)); T.armR = [a, -.3, -.1]; T.handR = [-.2, 0, 0]; if (!lit) { T.armL = [a + .1, .35, .45]; T.handL = [-.35, 0, .3]; } T.torso = [k < .32 ? -.2 : .3 * sw + .06, 0, 0]; T.head = [k < .32 ? .1 : -.05, 0, 0]; T.y = k < .32 ? .025 : -.01; if (!go) { T.legL = [-.32, 0, 0]; T.kneeL = [.3, 0, 0]; T.legR = [.35, 0, 0]; T.kneeR = [.25, 0, 0]; } } // 双手握柄，踮脚抡起
         else if (P.act === 'swing') { // 一下斜斩，一下旋身斩
           T.head = [0, 0, 0]; T.armL = [.35, 0, -1.25]; T.handL = [-.3, 0, -.2]; if (!go) { T.legL = [-.25, 0, 0]; T.kneeL = [.3, 0, 0]; T.legR = [.6, 0, 0]; T.kneeR = [.55, 0, 0]; }
@@ -221,7 +226,7 @@ const Girl = {
         } else { T.torso = [.08, .45, 0]; T.head = [-.05, -.4, .05]; T.armR = [-1.5 - Math.sin(k * Math.PI) * .2, -.45, 0]; T.handR = [-.08, 0, 0]; if (!lit) { T.armL = [.75, 0, -.75]; T.handL = [-.3, 0, -.3]; } if (!go) { T.legL = [-.08, 0, 0]; T.kneeL = [.14, 0, 0]; T.legR = [.62, 0, 0]; T.kneeR = [.7, 0, 0]; } } // 单手指向前方，后腿轻抬
       }
     }
-    this.set(h, T, r, dt); P.spinT = Math.max(0, (P.spinT || 0) - dt); const yaw = P.a + spin + (P.spinT > 0 ? P.spinT * 26 : 0); h.root.position.set(P.x, P.y + up, P.z); h.root.rotation.set(0, yaw, 0, 'YXZ'); this.sway(h, dt, yaw, P.vx * Math.sin(P.a) + P.vz * Math.cos(P.a) + (P.roll > 0 ? 6 : 0), P.vy || 0, time);
+    this.set(h, T, r, dt); P.spinT = Math.max(0, (P.spinT || 0) - dt); const yaw = P.a + spin + (P.spinT > 0 ? P.spinT * 26 : 0); h.root.position.set(P.x, P.y + up, P.z); h.root.rotation.set((P.swim || 0) * 1.2, yaw, 0, 'YXZ'); this.sway(h, dt, yaw, P.vx * Math.sin(P.a) + P.vz * Math.cos(P.a) + (P.roll > 0 ? 6 : 0), P.vy || 0, time);
   },
   /* 马尾和裙摆：弹簧跟随，跑起来向后飘，转身时甩开 */
   sway(h, dt, yaw, vf, vy, time) {
