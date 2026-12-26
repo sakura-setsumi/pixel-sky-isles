@@ -10,7 +10,7 @@ const Floats = [];
 function floatText(x, y, z, t, col, s = 1) { if (Floats.length > 40) return; const e = document.createElement('b'); e.textContent = t; e.style.color = col; e.style.fontSize = 20 * s + 'px'; $('#floats').append(e); Floats.push({ e, x: x + (rnd() - .5) * .4, y, z, t: 0 }); }
 
 const UI = {
-  icons: {}, tab: 'now', cur: null, gains: {},
+  icons: {}, tab: 'now', cur: null, gains: {}, mapMode: 0, miniT: 0, bigT: 0, bigScale: 3.2,
   /* 图标用到时才画，画过的留着：gear:axe:b6　wear:hat:b6~　wpn:b6@b6　food:bread */
   icon(k) {
     if (this.icons[k]) return this.icons[k]; const [a, b, c] = k.split(':'), g = a === 'gear' ? build(toolParts(b, c)).rotateY(b === 'hoe' ? 2 : b === 'axe' ? .5 : .55).rotateZ(b === 'pick' ? -.35 : -.6) : a === 'wear' ? build(wearParts(b, c)) : a === 'wpn' ? wpnGeo(b) : a === 'food' ? build(MODELS['f_' + b]()) : null; if (!g) return '';
@@ -27,6 +27,8 @@ const UI = {
     document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => this.open(b.dataset.open));
     $('#modal').onclick = e => { if (e.target.id === 'modal' && this.cur !== 'death') this.close(); }; $('#panel').addEventListener('click', e => this.act(e));
     $('#panel').addEventListener('input', e => { if (e.target.dataset.note) G.notes[e.target.dataset.note] = e.target.value; });
+    $('#miniWrap').onclick = () => this.cycleMap();
+    this.applyMapUI();
   },
   gain(k) { const e = $(`#res [data-r="${k}"]`); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); },
   flash() { const e = $('#hurt'); e.className = ''; void e.offsetWidth; e.className = 'on'; },
@@ -42,18 +44,201 @@ const UI = {
     const it = this.target = interact(), p = $('#prompt'); p.hidden = !it; if (it) { const h = Input.touch ? it.text : `<kbd>E</kbd>${it.text}`; if (p.dataset.t !== h) { p.dataset.t = h; p.innerHTML = h; } }
     const boss = G.enemies.find(e => e.def.boss && e.awake), B = $('#boss'), sh = G.raid && S.seen; B.hidden = !boss && !sh;
     if (boss) { B.firstChild.textContent = boss.def.name; $('#boss i').style.width = boss.hp / boss.max * 100 + '%'; } else if (sh) { B.firstChild.textContent = '庇护所耐久'; $('#boss i').style.width = S.d.hp / S.maxHp * 100 + '%'; }
-    if ((this.mt = (this.mt || 0) - dt) < 0) { this.mt = .2; if (!G.inside) this.drawMap($('#mini'), P.x, P.z, 3.4); }
   },
-  drawMap(cv, cx, cz, s) {
-    const g = cv.getContext('2d'), w = cv.width, h = cv.height, c = Math.cos(Cam.yaw), n = Math.sin(Cam.yaw); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
-    g.translate(w / 2, h / 2); g.transform(c * s, n * s, -n * s, c * s, 0, 0); g.translate(-cx, -cz); const R = Math.hypot(w, h) / s / 2 + 1;
-    for (const ch of G.world.chunks()) { if (Math.abs(ch.cx - cx) > R + (ch.under ? 60 : 20) || Math.abs(ch.cz - cz) > R + (ch.under ? 60 : 20)) continue; for (const t of ch.list) if (t.shown) { g.fillStyle = t.kind === 'rock' ? '#2b2531' : t.liq ? LIQ[t.liq].a : t.col; g.fillRect(t.x - .54, t.z - .54, 1.08, 1.08); for (const p of t.props) if (p.hut || p.gate || p.cave || p.exit || (p.chest && !p.opened)) { g.fillStyle = p.hut ? '#fff' : p.cave || p.exit ? '#1d1626' : p.gate ? '#a45cff' : ({wood:'#bf8443',gold:'#2f7dff',red:'#ef3449',rainbow:'#ff74ff'})[p.chest]; g.fillRect(t.x - .8, t.z - .8, 1.6, 1.6); } } }
-    const dot = (x, z, r, col) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, z, r + 2 / s, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(x, z, r, 0, 7); g.fill(); };
-    if (G.shelter.seen) dot(0, 0, 5 / s, '#e8663c'); for (const e of G.enemies) if (e.awake) dot(e.x, e.z, 2.4 / s, '#e5333f'); const me = Track.here(); dot(me.x, me.z, 4 / s, '#2f6fd6');
+  syncMiniSize() {
+    const wrap = $('#miniWrap'), cv = $('#mini');
+    if (!wrap || !cv) return 1;
+    const r = wrap.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round((r.width || (this.mapMode === 1 ? 400 : 156)) * dpr));
+    const h = Math.max(1, Math.round((r.height || (this.mapMode === 1 ? 400 : 156)) * dpr));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    return dpr;
+  },
+  sizeBigMap() {
+    const cv = $('#bigmap');
+    if (!cv) return null;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(innerWidth * dpr));
+    const h = Math.max(1, Math.round(innerHeight * dpr));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const s = clamp(Math.min(innerWidth, innerHeight) / 210, 2.6, 4.0);
+    this.bigScale = s;
+    return { cv, dpr, s };
+  },
+  applyMapUI() {
+    const c = $('#corner'), tag = $('#miniTag'), wrap = $('#miniWrap');
+    if (c) c.classList.toggle('map-big', this.mapMode === 1);
+    if (tag) tag.textContent = this.mapMode === 1 ? '全屏' : '放大';
+    if (wrap) wrap.title = this.mapMode === 1 ? '点击切换全屏地图' : '点击放大地图';
+    this.miniT = 0;
+    this.syncMiniSize();
+  },
+  setMapMode(m) {
+    m = ((m % 3) + 3) % 3;
+    if (m === 2) {
+      if (this.cur !== 'map') { this.open('map'); return; }
+      this.mapMode = 2;
+    } else {
+      this.mapMode = m;
+      if (this.cur === 'map') this.close();
+    }
+    this.applyMapUI();
+  },
+  cycleMap() {
+    if (!G.playing || G.player.dead || Reveal.cur || G.hold > 0) return;
+    if (this.mapMode === 0) { this.setMapMode(1); Sound.play('ui'); }
+    else if (this.mapMode === 1) this.setMapMode(2);
+    else { this.setMapMode(0); Sound.play('ui'); }
+  },
+  updateMini(dt) {
+    if (!G.playing) return;
+    if (this.cur === 'map') {
+      const m = this.sizeBigMap();
+      if (m && ((this.bigT -= dt) <= 0 || this.lastBigYaw !== Cam.yaw || this.lastBigW !== m.cv.width || this.lastBigH !== m.cv.height)) {
+        this.bigT = .1;
+        this.lastBigYaw = Cam.yaw;
+        this.lastBigW = m.cv.width;
+        this.lastBigH = m.cv.height;
+        const me = Track.here();
+        this.drawMap(m.cv, me.x, me.z, m.s, { circle: false, dpr: m.dpr, yaw: Cam.yaw, big: true, full: true, facing: G.inside ? Look.yaw + Math.PI : G.player.a });
+      }
+      return;
+    }
+    if (G.inside) return;
+    const P = G.player, isCircle = this.mapMode === 0;
+    const dpr = this.syncMiniSize();
+    const cv = $('#mini');
+    if (!cv) return;
+    // 圆形小地图每帧更新，确保跟随视角实时旋转；放大方形地图高频刷新
+    if (!isCircle && (this.miniT -= dt) > 0 && this.lastMiniYaw === Cam.yaw && this.lastMiniW === cv.width && this.lastMiniH === cv.height) return;
+    this.miniT = .06;
+    this.lastMiniYaw = Cam.yaw;
+    this.lastMiniW = cv.width;
+    this.lastMiniH = cv.height;
+    const cssW = cv.width / dpr;
+    const scale = isCircle ? (cssW / 156) * 3.4 : Math.max(2.1, cssW / 155);
+    this.drawMap(cv, P.x, P.z, scale, { circle: isCircle, dpr, yaw: Cam.yaw, big: !isCircle, full: false, facing: P.a });
+  },
+  drawMap(cv, cx, cz, s, opt = {}) {
+    const g = cv.getContext('2d'), w = cv.width, h = cv.height;
+    const dpr = opt.dpr || 1, S = s * dpr;
+    const yaw = opt.yaw ?? Cam.yaw, c = Math.cos(yaw), n = Math.sin(yaw);
+    const circle = !!opt.circle, big = !!opt.big, full = !!opt.full;
+    const caveMap = cx < -2000;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.save();
+    if (circle) {
+      g.beginPath();
+      g.arc(w / 2, h / 2, Math.min(w, h) / 2, 0, TAU);
+      g.clip();
+    }
+    g.translate(w / 2, h / 2);
+    g.transform(c * S, n * S, -n * S, c * S, 0, 0);
+    g.translate(-cx, -cz);
+    const R = Math.hypot(w, h) / S / 2 + 1;
+    const chests = [];
+    for (const ch of G.world.chunks()) {
+      if (Math.abs(ch.cx - cx) > R + (ch.under ? 60 : 20) || Math.abs(ch.cz - cz) > R + (ch.under ? 60 : 20)) continue;
+      for (const t of ch.list) {
+        if (t.shown) {
+          g.fillStyle = t.kind === 'rock' ? '#2b2531' : t.liq ? LIQ[t.liq].a : t.col;
+          g.fillRect(t.x - .54, t.z - .54, 1.08, 1.08);
+          for (const p of t.props) {
+            if (p.hut || p.gate || p.cave || p.exit) {
+              g.fillStyle = p.hut ? '#fff' : p.cave || p.exit ? '#1d1626' : '#a45cff';
+              g.fillRect(t.x - .8, t.z - .8, 1.6, 1.6);
+            }
+          }
+        }
+        for (const p of t.props) {
+          if (p.chest && !p.opened && !p.gone && (t.shown || ch.seen)) chests.push(p);
+        }
+      }
+    }
+    const dot = (x, z, rCss, col, ring = 1.5) => {
+      const r = rCss * dpr / S, b = ring * dpr / S;
+      g.fillStyle = '#fff';
+      g.beginPath(); g.arc(x, z, r + b, 0, TAU); g.fill();
+      g.fillStyle = col;
+      g.beginPath(); g.arc(x, z, r, 0, TAU); g.fill();
+    };
+    // 绿点：未打开的宝箱
+    const chestR = full ? 4.4 : big ? 4.0 : 3.2;
+    for (const p of chests) dot(p.x, p.z, chestR, '#22c55e', full ? 1.8 : 1.4);
+    // 庇护所
+    if (!caveMap && G.shelter.seen) dot(0, 0, full ? 5.6 : 4.8, '#e8663c', 1.8);
+    // 红点：当前空间内的所有存活敌人
+    const foeR = full ? 4.2 : big ? 3.8 : 3.0;
+    for (const e of G.enemies) {
+      if (e.dead) continue;
+      if (caveMap ? e.sp !== 'cave' : (e.sp && !e.raid)) continue;
+      if (Math.abs(e.x - cx) > R + 2 || Math.abs(e.z - cz) > R + 2) continue;
+      const boss = e.def && e.def.boss;
+      dot(e.x, e.z, boss ? foeR * 1.45 : foeR, '#e5333f', boss ? 2.2 : 1.4);
+    }
+    // 主角蓝点 + 朝向指示
+    const me = Track.here();
+    const meX = caveMap ? G.player.x : me.x, meZ = caveMap ? G.player.z : me.z;
+    const meR = full ? 5.2 : 4.2;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const mdx = (meX - cx) * S, mdz = (meZ - cz) * S;
+    const px = w / 2 + mdx * c - mdz * n, py = h / 2 + mdx * n + mdz * c;
+    const fa = opt.facing ?? G.player.a ?? 0;
+    const pa = Math.atan2(Math.sin(fa) * n + Math.cos(fa) * c, Math.sin(fa) * c - Math.cos(fa) * n);
+    const pr = meR * dpr;
+    g.save();
+    g.translate(px, py);
+    g.rotate(pa);
+    g.beginPath();
+    g.moveTo(pr * 1.95, 0);
+    g.lineTo(-pr * .5, -pr * 1.15);
+    g.lineTo(-pr * .5, pr * 1.15);
+    g.closePath();
+    g.fillStyle = '#2f6fd6';
+    g.strokeStyle = '#fff';
+    g.lineWidth = 3 * dpr;
+    g.lineJoin = 'round';
+    g.stroke();
+    g.fill();
+    g.restore();
+    g.fillStyle = '#fff';
+    g.beginPath(); g.arc(px, py, pr + 1.8 * dpr, 0, TAU); g.fill();
+    g.fillStyle = '#2f6fd6';
+    g.beginPath(); g.arc(px, py, pr, 0, TAU); g.fill();
+    // 圆形小地图：随视角旋转的“北”标记
+    if (circle) {
+      const nr = Math.min(w, h) / 2 - 11 * dpr;
+      const nx = w / 2 + Math.sin(yaw) * nr, ny = h / 2 - Math.cos(yaw) * nr;
+      g.font = `700 ${11 * dpr}px "Microsoft YaHei",sans-serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineWidth = 3.5 * dpr;
+      g.strokeStyle = '#1f2738dd';
+      g.strokeText('北', nx, ny);
+      g.fillStyle = '#ffe082';
+      g.fillText('北', nx, ny);
+    }
     // 出生点：小旗；超出范围时贴在地图边缘
-    { g.setTransform(1, 0, 0, 1, 0, 0); const big = w > 300, m = big ? 30 : 15, dx = (0 - cx) * s, dz = (4 - cz) * s; let X = dx * c - dz * n, Y = dx * n + dz * c; const f = Math.max(1, Math.abs(X) / (w / 2 - m), Math.abs(Y) / (h / 2 - m)), k = big ? 1.5 : 1; X = w / 2 + X / f; Y = h / 2 + Y / f; g.lineJoin = 'round';
-      g.beginPath(); g.moveTo(X, Y); g.lineTo(X, Y - 15 * k); g.lineTo(X + 11 * k, Y - 10.5 * k); g.lineTo(X, Y - 6 * k); g.lineWidth = 5 * k; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#e5333f'; g.fill(); g.lineWidth = 2 * k; g.strokeStyle = '#8a1f28'; g.stroke();
-      if (big) { g.font = '700 17px "Microsoft YaHei",sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#fff'; g.strokeText('出生点', X, Y + 19); g.fillStyle = '#27324a'; g.fillText('出生点', X, Y + 19); } }
+    if (!caveMap) {
+      const m = (full ? 34 : big ? 24 : 18) * dpr, dx = (0 - cx) * S, dz = (4 - cz) * S;
+      let X = dx * c - dz * n, Y = dx * n + dz * c;
+      const f = circle
+        ? Math.max(1, Math.hypot(X, Y) / Math.max(1, Math.min(w, h) / 2 - m))
+        : Math.max(1, Math.abs(X) / Math.max(1, w / 2 - m), Math.abs(Y) / Math.max(1, h / 2 - m));
+      const k = (full ? 1.45 : big ? 1.2 : .95) * dpr;
+      X = w / 2 + X / f; Y = h / 2 + Y / f; g.lineJoin = 'round';
+      g.beginPath(); g.moveTo(X, Y); g.lineTo(X, Y - 15 * k); g.lineTo(X + 11 * k, Y - 10.5 * k); g.lineTo(X, Y - 6 * k);
+      g.lineWidth = 5 * k; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#e5333f'; g.fill();
+      g.lineWidth = 2 * k; g.strokeStyle = '#8a1f28'; g.stroke();
+      if (full || big) {
+        g.font = `700 ${(full ? 16 : 13) * dpr}px "Microsoft YaHei",sans-serif`;
+        g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+        g.lineWidth = 4.5 * dpr; g.strokeStyle = '#fff'; g.strokeText('出生点', X, Y + (full ? 19 : 15) * dpr);
+        g.fillStyle = '#27324a'; g.fillText('出生点', X, Y + (full ? 19 : 15) * dpr);
+      }
+    }
+    g.restore();
   },
   positionPrompt() {
     const a = this.target?.anchor, p = $('#prompt');
@@ -68,12 +253,12 @@ const UI = {
   },
   floats(dt) { for (let i = Floats.length - 1; i >= 0; i--) { const f = Floats[i]; f.t += dt; if (f.t > .8) { f.e.remove(); Floats.splice(i, 1); continue; } _v.set(f.x, f.y + f.t * 1.2, f.z).project(Cam.c); f.e.style.transform = `translate(${(_v.x + 1) / 2 * innerWidth}px,${(1 - _v.y) / 2 * innerHeight}px) translate(-50%,-50%) scale(${f.t < .1 ? .6 + f.t * 6 : 1.2 - f.t * .4})`; f.e.style.opacity = Math.min(1, (0.8 - f.t) * 4); } },
 
-  open(n, o) { if (!G.playing || G.player.dead || Reveal.cur || G.hold > 0) return; if (this.cur === n) { this.close(); return; } this.cur = n; this.bonus = false; Object.assign(this, o); G.paused = true; Input.down = false; Input.keys = {}; const w = Look.want; if (document.pointerLockElement) document.exitPointerLock(); Look.want = w; $('#modal').hidden = false; Sound.play('ui'); this.render(); },
-  close() { this.cur = null; this.toss = false; $('#modal').hidden = true; G.paused = false; Input.keys = {}; Track.t = 0; if (G.inside) Look.lock(); save(); },
+  open(n, o) { if (!G.playing || G.player.dead || Reveal.cur || G.hold > 0) return; if (this.cur === n) { this.close(); return; } this.cur = n; this.bonus = false; if (n === 'map') this.mapMode = 2; else if (this.mapMode === 2) { this.mapMode = 0; this.applyMapUI(); } Object.assign(this, o); G.paused = true; Input.down = false; Input.keys = {}; const w = Look.want; if (document.pointerLockElement) document.exitPointerLock(); Look.want = w; $('#modal').classList.toggle('map-full', n === 'map'); $('#modal').hidden = false; Sound.play('ui'); this.render(); },
+  close() { if (this.cur === 'map' && this.mapMode === 2) this.mapMode = 0; this.cur = null; this.toss = false; $('#modal').classList.remove('map-full'); $('#modal').hidden = true; G.paused = false; Input.keys = {}; Track.t = 0; this.applyMapUI(); if (G.inside) Look.lock(); save(); },
   cost(c) { return '<span class="cost">' + Object.entries(c).filter(x => x[1]).map(([k, n]) => `<span class="${(G.inv[k] || 0) >= n ? '' : 'lack'}" title="${RES[k]}"><img alt="${RES[k]}" src="${this.icons[k]}">${G.inv[k] || 0}/${n}</span>`).join('') + '</span>'; },
   render() {
     const p = $('#panel'), top = p.scrollTop; p.className = this.cur; p.innerHTML = this['v_' + this.cur](); p.scrollTop = top;
-    if (this.cur === 'map') { const cv = $('#bigmap'), s = 3.2; const me = Track.here(); this.drawMap(cv, me.x, me.z, s); cv.onclick = e => this.travel(e, cv, s); }
+    if (this.cur === 'map') { const m = this.sizeBigMap(); if (m) { const me = Track.here(); this.bigT = .1; this.lastBigYaw = Cam.yaw; this.lastBigW = m.cv.width; this.lastBigH = m.cv.height; this.drawMap(m.cv, me.x, me.z, m.s, { circle: false, dpr: m.dpr, yaw: Cam.yaw, big: true, full: true, facing: G.inside ? Look.yaw + Math.PI : G.player.a }); m.cv.onclick = e => { if (!this.travel(e, m.cv, this.bigScale)) { Sound.play('ui'); this.close(); } }; } }
   },
   /* 一座庇护所给什么：武器 + 被动 */
   gives(id, q) { const e = CAT[id], D = SHELTERS[e.fam], R = ROUTES[e.route]; return `<p><b class="route" style="background:${R.col}">${R.name}</b>${e.wname}：${atkName(e.atk)}，${ATK[e.atk.k].txt}</p><p>${D.text(D.val(e.lv, QUALITY[q].mult))}</p>`; },
@@ -131,7 +316,7 @@ const UI = {
     const k = Object.keys(G.kills || {});
     return `<header><h2>手记</h2><button class="x" data-a="close" aria-label="关闭">×</button></header><p class="tip">打倒过的怪物会出现在这里。它怎么攻击、怕什么，由你自己写下来。</p>` + (k.map(f => `<div class="row note"><img alt="" src="${this.icons['foe:' + f]}"><div><strong>${FOES[f].name}</strong><p>打倒 ${G.kills[f]} 次</p></div><textarea data-note="${f}" rows="2" maxlength="200" placeholder="写点什么">${esc(G.notes[f] || '')}</textarea></div>`).join('') || '<p>还是空白的。</p>');
   },
-  v_map() { return `<header><h2>走过的地方</h2><button class="x" data-a="close" aria-label="关闭">×</button></header><canvas id="bigmap" width="720" height="460"></canvas><p class="tip">${G.shelter.here ? '在主岛时，点一座去过的岛可以乘气球前往。' : '按 H 可以回家。在主岛打开地图，能乘气球前往去过的岛。'}</p>`; },
+  v_map() { return `<header><h2>走过的地方</h2><div class="map-actions"><button class="alt" data-a="mapMode0">小圆</button><button class="alt" data-a="mapMode1">大方</button><button class="x" data-a="close" aria-label="关闭">×</button></div></header><canvas id="bigmap"></canvas><div class="map-bar"><span class="map-legend"><span><i class="foe"></i>敌人</span><span><i class="chest"></i>宝箱</span><span><i class="me"></i>自己</span><span><i class="home"></i>庇护所</span></span><p class="tip">${G.shelter.here ? '点去过的岛可乘气球前往，点空白处切回小圆地图。' : '按 H 可回家，点空白处切回小圆地图。'}</p></div>`; },
   v_pause() {
     const K = [['WASD / 方向键', '移动'], ['鼠标', '角色朝向跟随鼠标'], ['鼠标左键 / J', '攻击；身边没有怪物时用工具采集'], ['空格', '跳跃、跨越一格空隙或使用跳台'], ['鼠标右键', '点击翻滚，拖动旋转视角'], ['E', '互动，进出建筑'], ['C', '随身工作台：做工具和食物'], ['Q / R', '吃随身带的两种食物'], ['T', '点燃或收起火把'], ['G', '用锄头在主岛翻地，再按 E 播种、收割'], ['H', '回家（原地等待 3 秒）'], ['V', '消耗回城卷轴立即回家'], ['Ctrl + F', '全屏'], ['Z / X', '把视角转 90 度'], ['滚轮', '缩放视角'], ['屋内移动鼠标', '转头，左键使用家具；屋里有怪物时左键攻击']];
     return `<header><h2>暂停</h2><button class="x" data-a="close" aria-label="关闭">×</button></header><dl>${K.map(k => `<dt>${k[0]}</dt><dd>${k[1]}</dd>`).join('')}</dl><div class="end"><button data-a="close">继续</button><button class="alt" data-a="full">${document.fullscreenElement ? '退出全屏' : '全屏'}</button><button class="alt" data-a="music">音乐：${Music.on ? '开' : '关'}</button><button class="alt" data-a="sound">声音：${Sound.on ? '开' : '关'}</button><button class="alt" data-a="gfx">倒影：${Gfx.reflect ? '开' : '关'}</button><button class="alt" data-a="title">保存并回标题</button></div>`;
@@ -141,7 +326,7 @@ const UI = {
   act(e) {
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const S = G.shelter, D = b.dataset; Sound.play('ui');
     switch (D.a) {
-      case 'close': return this.close(); case 'tab': this.tab = D.t; break;
+      case 'close': return this.close(); case 'mapMode0': this.setMapMode(0); return; case 'mapMode1': this.setMapMode(1); return; case 'tab': this.tab = D.t; break;
       case 'ctab': this.ctab = D.t; break; case 'kit': Gear.make(D.k); save(); break; case 'cook': Gear.cook(D.k, this.bonus); break; case 'eat': Gear.eat(+D.i); break;
       case 'spin': this.spin = (this.spin || 0) + Math.PI * .75; break;
       case 'dress': { const v = D.v || null; if (v === G.wear[D.k]) break; const it = D.i != null ? G.box[+D.i] : null; if (it) G.box[+D.i] = null; Gear.put(D.k, v); if (it && G.wear[D.k] !== v) G.box[+D.i] = it; break; }
@@ -184,9 +369,13 @@ const UI = {
     Gear.refresh(); save();
   },
   travel(e, cv, s) {
-    if (!G.shelter.here || G.raid) { Sound.play('no'); return; } const r = cv.getBoundingClientRect(), k = cv.width / r.width, X = ((e.clientX - r.left) * k - cv.width / 2) / s, Y = ((e.clientY - r.top) * k - cv.height / 2) / s, c = Math.cos(Cam.yaw), n = Math.sin(Cam.yaw), me = Track.here(), x = me.x + X * c + Y * n, z = me.z - X * n + Y * c;
+    if (!G.shelter.here || G.raid) return false;
+    const r = cv.getBoundingClientRect(), X = (e.clientX - r.left - r.width / 2) / s, Y = (e.clientY - r.top - r.height / 2) / s, c = Math.cos(Cam.yaw), n = Math.sin(Cam.yaw), me = Track.here(), x = me.x + X * c + Y * n, z = me.z - X * n + Y * c;
     let b = null, bd = 18; for (const i of G.world.islands.values()) { const d = Math.hypot(i.cx - x, i.cz - z); if (i.seen && !i.home && d < bd) { bd = d; b = i; } }
-    if (!b) return; const t = b.list.filter(t => t.shown && !t.props.some(p => p.solid)).sort((p, q) => Math.hypot(p.x - b.cx, p.z - b.cz) - Math.hypot(q.x - b.cx, q.z - b.cz))[0]; if (!t) return; this.close(); warp(t.x, t.z);
+    if (!b) return false;
+    const t = b.list.filter(t => t.shown && !t.props.some(p => p.solid)).sort((p, q) => Math.hypot(p.x - b.cx, p.z - b.cz) - Math.hypot(q.x - b.cx, q.z - b.cz))[0];
+    if (!t) return false;
+    this.close(); warp(t.x, t.z); return true;
   }
 };
 const _v = new THREE.Vector3();
