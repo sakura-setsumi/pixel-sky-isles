@@ -119,7 +119,7 @@ World.prototype.populate = function (ch, r, L) {
   const bare = (t, R) => { for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const n = this.tileAt(t.x + a, t.z + b); if (n && n.props.length) return false; } return true; };
   const spot = (R, f = () => true) => { const o = T.filter(t => !t.cell.isle && !t.cell.stair && !L.near(t.cell, N8).some(n => n.hop || n.use) && f(t) && flat(t, R) && bare(t, R)); return o.length ? r.pick(o) : null; };
   // 先放大件：要塞、野外建筑、地洞口、地标，再放宝箱与景物，最后长植被
-  if (ch.biome === 'ruins') { const t = this.tileAt(ch.cx - 5, ch.cz - 5); const g = hutGeo('castle'); ch.addProp(t, 'castle', { solid: true, r: 1.55, hut: 'castle', doors: g.doors, geo: g.geo }); }
+  if (ch.biome === 'ruins') { const t = this.tileAt(ch.cx - 5, ch.cz - 5); const g = hutGeo('castle'); ch.addProp(t, 'castle', { solid: true, r: Math.max(g.hw, g.hd), hw: g.hw, hd: g.hd, hut: 'castle', doors: g.doors, geo: g.geo }); }
   this.addHut(ch, r); if (r() < .4) this.addHut(ch, r);
   const cave = (ch.i === 1 && !ch.j) || (!ch.i && ch.j === 1) || (ch.biome !== 'ruins' && r() < .62), ct = cave && spot(1, t => lv(C(t).x, C(t).z + 2) === C(t).h); if (ct) { ch.addProp(ct, 'cavemouth', { solid: true, r: .72, cave: true }); ch.cave = ct; }
   for (const k of E.mark || []) { const t = spot(1); if (t) ch.addProp(t, k, { solid: true, r: PROPS[k] ? PROPS[k].r : k === 'torii' || k === 'icearch' ? .2 : .9, v: r(), rot: k === 'giantree' ? 0 : (r() - .5) * 1.2, s: 1 + r() * .2 }); }

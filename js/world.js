@@ -156,7 +156,7 @@ class World {
     if (ch.home) { const t = this.tileAt(3, 4); t.props.length = 0; ch.addProp(t, 'chest', { solid: true, r: .45, chest: 'wood', cid: 'first' }); return; }
     const a = take(); if (a) ch.addProp(a, 'chest', { solid: true, r: .4, chest: 'wood' });
     const b = take(); if (b) ch.addProp(b, 'goldchest', { solid: true, r: .45, chest: 'gold' });
-    if (ch.biome === 'ruins') { const t = this.tileAt(ch.cx - 2, ch.cz - 2); if (t) { t.props.length = 0; const g = hutGeo('castle'); ch.addProp(t, 'castle', { solid: true, r: 1.5, hut: 'castle', doors: g.doors, geo: g.geo }); } }
+    if (ch.biome === 'ruins') { const t = this.tileAt(ch.cx - 2, ch.cz - 2); if (t) { t.props.length = 0; const g = hutGeo('castle'); ch.addProp(t, 'castle', { solid: true, r: Math.max(g.hw, g.hd), hw: g.hw, hd: g.hd, hut: 'castle', doors: g.doors, geo: g.geo }); } }
     this.addHut(ch, r);
   }
   /* 约六成的岛上有一座能进去的野外建筑，门朝南且门口留空 */
@@ -166,8 +166,8 @@ class World {
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 2; b++) { const n = this.tileAt(t.x + a, t.z + b); if (!n || n.ch !== ch || n.liq || n.cell && (n.cell.use || n.cell.hop || n.cell.sand || n.cell.cause) || Math.abs(n.h - t.h) > .01 && b < 2 || Math.abs(n.h - t.h) > .7 || n.props.some(p => p.chest || p.hut || p.pad || p.solid && !p.harvest)) return false; }
       return ch.biome !== 'ruins' || x > 0 || z > 0;
     }); if (!L.length) return; const t = r.pick(L), kind = r.pick(pool), g = hutGeo(kind);
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 2; b++) { const n = this.tileAt(t.x + a, t.z + b); n.props = n.props.filter(p => { if (p.pad || p.fix) return true; p.gone = true; p.back = 1e9; p.removed = true; return false; }); }
-    const p = ch.addProp(t, 'hut', { solid: true, r: 1.12, hut: kind, doors: g.doors, geo: g.geo }); p.hostile = !(ch.i === 1 && !ch.j) && hash(t.x, t.z, 7) < .55; if (p.hostile) { const n = this.tileAt(t.x + 1, t.z + 2); if (n) ch.addProp(n, 'skullsign', { rot: -.3 }); }
+    for (let a = -2; a <= 2; a++) for (let b = -1; b <= 2; b++) { const n = this.tileAt(t.x + a, t.z + b); if (n) n.props = n.props.filter(p => { if (p.pad || p.fix) return true; p.gone = true; p.back = 1e9; p.removed = true; return false; }); }
+    const p = ch.addProp(t, 'hut', { solid: true, r: Math.max(g.hw, g.hd), hw: g.hw, hd: g.hd, hut: kind, doors: g.doors, geo: g.geo }); p.hostile = !(ch.i === 1 && !ch.j) && hash(t.x, t.z, 7) < .55; if (p.hostile) { const n = this.tileAt(t.x + 2, t.z + 2); if (n) ch.addProp(n, 'skullsign', { rot: -.3 }); }
   }
   parentDir(i, j) { // 指向家的那条边，保证所有岛连通
     if (!i && !j) return null;
@@ -296,9 +296,9 @@ class World {
       if (!t || t.deep || (o.shown && !t.shown) || (o.dry && t.liq === 'lava') || t.y - y > .9 || y - t.y > 2.6) return false;
     }
     const cx = Math.round(x), cz = Math.round(z);
-    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+    for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) {
       const t = this.tiles.get(tkey(cx + a, cz + b)); if (!t) continue;
-      for (const p of t.props) if (p.solid && !p.gone && Math.hypot(p.x - x, p.z - z) < p.r + r) return false;
+      for (const p of t.props) if (p.solid && !p.gone && (p.hw != null ? Math.abs(p.x - x) < p.hw + r && Math.abs(p.z - z) < p.hd + r : Math.hypot(p.x - x, p.z - z) < p.r + r)) return false;
     }
     return !(G.shelter && !o.demo && G.shelter.covers(x, z, r));
   }

@@ -267,9 +267,9 @@ function hitProp(p) {
 function interact() {
   const P = G.player; if (P.dead || P.fly || G.hold > 0 || Reveal.cur) return null; if (G.inside) return Room.target(); let best = null, bd = 1.5;
   const cx = Math.round(P.x), cz = Math.round(P.z);
-  for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) {
+  for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) {
     const t = G.world.tiles.get(tkey(cx + a, cz + b)); if (!t || !t.shown) continue;
-    for (const p of t.props) { if (p.gone) continue; if (p.hut) { p.doors.forEach((d, i) => { const q = Math.hypot(p.x + d.x + DIR[d.dir][0] * .3 - P.x, p.z + d.z + DIR[d.dir][1] * .3 - P.z); if (q < Math.min(bd, 1.1)) { bd = q; best = { anchor: { x: p.x + d.x, z: p.z + d.z, y: t.y }, text: '进入' + HUTS[p.hut].name, run: () => Room.enter(p, i) }; } }); continue; } const d = Math.hypot(p.x - P.x, p.z - P.z); if (d > bd) continue;
+    for (const p of t.props) { if (p.gone) continue; if (p.hut) { p.doors.forEach((d, i) => { const q = Math.hypot(p.x + d.x + DIR[d.dir][0] * .3 - P.x, p.z + d.z + DIR[d.dir][1] * .3 - P.z); if (q < Math.min(bd, 1.35)) { bd = q; best = { anchor: { x: p.x + d.x, z: p.z + d.z, y: t.y }, text: '进入' + HUTS[p.hut].name, run: () => Room.enter(p, i) }; } }); continue; } const d = Math.hypot(p.x - P.x, p.z - P.z); if (d > bd) continue;
       if (p.chest && !p.opened) { best = { anchor: p, chest: p, text: '打开' + ({wood:'普通', gold:'蓝色', red:'红色', rainbow:'彩色'}[p.chest] || '') + '宝箱', run: () => openChest(p) }; bd = d; }
       else if (p.cave) { best = { anchor: p, text: '进入地洞', run: () => Cave.enter(p) }; bd = d; }
       else if (p.exit) { best = { anchor: p, text: '爬出地洞', run: () => Cave.leave() }; bd = d; }
